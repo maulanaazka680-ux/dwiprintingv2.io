@@ -334,7 +334,10 @@
                         <button onclick="clearCart()" class="text-xs text-rose-500 hover:text-rose-700 font-semibold">Kosongkan</button>
                     </div>
                     <div class="p-3 border-b border-slate-100 space-y-2 shrink-0">
-                        <input type="text" id="cart-customer" list="customer-datalist" placeholder="Nama Pelanggan (Pilih / Ketik Baru)" class="w-full px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-medium">
+                        <div class="flex gap-1.5">
+                            <input type="text" id="cart-customer" list="customer-datalist" placeholder="Nama Pelanggan (Pilih / Ketik Baru)" class="flex-1 min-w-0 px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-medium">
+                            <button type="button" onclick="quickSaveCustomerFromCart()" title="Simpan pelanggan baru" class="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-bold shrink-0">+ Simpan</button>
+                        </div>
                         <datalist id="customer-datalist"></datalist>
                         <input type="text" id="cart-note" placeholder="Catatan pesanan (opsional)..." class="w-full px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs">
                     </div>
@@ -636,25 +639,89 @@
         </div>
     </div>
 
-    <div id="close-shift-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
-        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden">
-            <div class="px-5 py-4 bg-amber-500 text-white flex items-center justify-between"><h3 class="font-bold text-sm flex items-center gap-2"><i data-lucide="door-closed" class="w-4 h-4"></i> Tutup Kasir / Rekap Shift</h3><button onclick="closeModal('close-shift-modal')"><i data-lucide="x" class="w-5 h-5"></i></button></div>
+    <div id="pickup-pay-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden">
+            <div class="px-5 py-4 bg-emerald-600 text-white flex items-center justify-between">
+                <h3 class="font-bold text-sm flex items-center gap-2"><i data-lucide="banknote" class="w-4 h-4"></i> Pembayaran Pengambilan</h3>
+                <button onclick="closePickupPayModal()"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
             <div class="p-5 space-y-3 text-xs">
+                <input type="hidden" id="pp-order-id">
                 <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-1.5">
-                    <div class="flex justify-between"><span>Nama Kasir</span><span id="cs-cashier" class="font-bold text-slate-800">-</span></div>
-                    <div class="flex justify-between"><span>Tanggal</span><span id="cs-date" class="font-semibold text-slate-600">-</span></div>
-                    <div class="flex justify-between pt-1.5 border-t border-slate-200"><span>Modal Awal</span><span id="cs-capital" class="font-bold text-emerald-700">Rp 0</span></div>
-                    <div class="flex justify-between"><span>Omzet Hari Ini</span><span id="cs-omzet" class="font-bold text-blue-600">Rp 0</span></div>
-                    <div class="flex justify-between"><span>Pengeluaran Hari Ini</span><span id="cs-expense" class="font-bold text-rose-600">-Rp 0</span></div>
-                    <div class="flex justify-between pt-1.5 border-t border-slate-200 text-sm font-extrabold text-slate-900"><span>Kas Bersih Seharusnya</span><span id="cs-expected">Rp 0</span></div>
+                    <div class="flex justify-between"><span>No. Nota</span><span id="pp-id-label" class="font-bold text-slate-800">-</span></div>
+                    <div class="flex justify-between"><span>Pelanggan</span><span id="pp-cust-label" class="font-bold text-blue-700">-</span></div>
+                    <div class="flex justify-between"><span>Total Tagihan</span><span id="pp-total" class="font-bold">Rp 0</span></div>
+                    <div class="flex justify-between"><span>Sudah Dibayar</span><span id="pp-paid-before" class="font-bold text-emerald-700">Rp 0</span></div>
+                    <div class="flex justify-between pt-1.5 border-t border-slate-200 text-sm font-extrabold text-rose-600"><span>Sisa Tagihan</span><span id="pp-remaining">Rp 0</span></div>
                 </div>
-                <div><label class="block font-semibold text-slate-600 mb-1">Uang Fisik di Laci (Rp)</label><input type="number" id="cs-actual" value="0" min="0" oninput="calcShiftDiff()" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-bold text-blue-700"></div>
-                <div class="flex justify-between items-center bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 font-bold"><span class="text-slate-700">Selisih Kas</span><span id="cs-diff" class="text-emerald-700">Rp 0 (Pas)</span></div>
-                <div><label class="block font-semibold text-slate-600 mb-1">Catatan Tutup Kasir (Opsional)</label><input type="text" id="cs-note" placeholder="Contoh: Setoran diserahkan ke admin" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs"></div>
+                <div>
+                    <label class="block font-semibold text-slate-600 mb-1">Nominal Pembayaran Sekarang (Rp)</label>
+                    <input type="number" id="pp-pay-input" min="0" oninput="calcPickupPayDiff()" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-bold text-blue-700">
+                </div>
+                <div class="flex justify-between items-center bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2 font-bold">
+                    <span id="pp-diff-label" class="text-slate-700">Kembalian</span>
+                    <span id="pp-diff-value" class="text-emerald-700">Rp 0</span>
+                </div>
                 <div class="flex gap-2 pt-1">
-                    <button onclick="closeModal('close-shift-modal')" class="flex-1 py-2.5 bg-slate-200 hover:bg-slate-300 text-slate-800 rounded-xl font-bold text-sm">Batal</button>
-                    <button onclick="confirmCloseShift()" class="flex-1 py-2.5 bg-amber-500 hover:bg-amber-600 text-white rounded-xl font-bold text-sm">Konfirmasi &amp; Tutup Kasir</button>
+                    <button onclick="closePickupPayModal()" class="flex-1 py-2.5 bg-slate-200 hover:bg-slate-300 text-slate-800 rounded-xl font-bold text-sm">Batal</button>
+                    <button onclick="confirmPickupPayment()" class="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-sm">Simpan &amp; Ambil</button>
                 </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="edit-order-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden flex flex-col max-h-[90vh]">
+            <div class="px-5 py-4 bg-blue-600 text-white flex items-center justify-between shrink-0">
+                <h3 class="font-bold text-sm flex items-center gap-2"><i data-lucide="pencil" class="w-4 h-4"></i> Edit Pesanan <span id="eo-id-title" class="opacity-80"></span></h3>
+                <button onclick="closeModal('edit-order-modal')"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <div class="p-5 space-y-3 text-xs overflow-y-auto flex-1">
+                <input type="hidden" id="eo-order-id">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block font-semibold text-slate-600 mb-1">Nama Pelanggan</label>
+                        <input type="text" id="eo-customer" list="customer-datalist" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-bold">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-600 mb-1">Metode Bayar</label>
+                        <select id="eo-method" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-bold">
+                            <option value="Tunai">Tunai</option>
+                            <option value="QRIS">QRIS</option>
+                            <option value="DP">DP (Langsung Omzet)</option>
+                            <option value="Piutang">Piutang (Non-Omzet)</option>
+                        </select>
+                    </div>
+                </div>
+                <div>
+                    <label class="block font-semibold text-slate-600 mb-1">Catatan</label>
+                    <input type="text" id="eo-note" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs">
+                </div>
+                <div class="border-t border-slate-200 pt-3">
+                    <div class="flex items-center justify-between mb-2">
+                        <label class="font-bold text-slate-700">Daftar Item Pesanan</label>
+                        <button type="button" onclick="addEditOrderItem()" class="text-[11px] font-bold text-blue-600 hover:underline">+ Tambah Item</button>
+                    </div>
+                    <div id="eo-items-list" class="space-y-2"></div>
+                </div>
+                <div class="grid grid-cols-2 gap-3 pt-2 border-t border-slate-200">
+                    <div>
+                        <label class="block font-semibold text-slate-600 mb-1">Diskon (Rp)</label>
+                        <input type="number" id="eo-discount" min="0" value="0" oninput="recalcEditOrderTotal()" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-bold">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-600 mb-1">Sudah Dibayar (Rp)</label>
+                        <input type="number" id="eo-paid" min="0" value="0" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-bold text-blue-700">
+                    </div>
+                </div>
+                <div class="bg-blue-50 border border-blue-200 rounded-xl px-3 py-2 flex justify-between items-center font-extrabold text-sm text-blue-700">
+                    <span>Total Baru</span>
+                    <span id="eo-total-preview">Rp 0</span>
+                </div>
+            </div>
+            <div class="p-4 bg-slate-50 border-t border-slate-200 flex gap-2 shrink-0">
+                <button onclick="closeModal('edit-order-modal')" class="flex-1 py-2.5 bg-slate-200 hover:bg-slate-300 text-slate-800 rounded-xl font-bold text-sm">Batal</button>
+                <button onclick="saveEditedOrder()" class="flex-1 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold text-sm">Simpan Perubahan</button>
             </div>
         </div>
     </div>
@@ -1089,6 +1156,16 @@
             state.invoiceSeq = (state.invoiceSeq || 1) + 1;
             return `DP-${String(now.getFullYear()).slice(-2)}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}-${seq}`;
         }
+        function quickSaveCustomerFromCart() {
+            const name = document.getElementById('cart-customer').value.trim();
+            if (!name) return showToast('Ketik nama pelanggan terlebih dahulu!');
+            const exists = state.customers.some(c => c.name.toLowerCase() === name.toLowerCase());
+            if (exists) return showToast('Pelanggan "' + name + '" sudah terdaftar.');
+            state.customers.push({ id: 'cust-' + Date.now(), name, phone: '-', addr: '-' });
+            saveState();
+            renderCustomersTable();
+            showToast('Pelanggan "' + name + '" berhasil disimpan!');
+        }
         function saveAndPay() {
             if (cart.length === 0) return;
             const now = new Date(), order = {
@@ -1117,10 +1194,113 @@
             filtered.forEach(o => { if (!groups[o.dateKey]) groups[o.dateKey] = { label: o.dateLabel || o.dateKey, items: [] }; groups[o.dateKey].items.push(o); });
             container.innerHTML = Object.keys(groups).sort().reverse().map(dateKey => {
                 const g = groups[dateKey], isCollapsed = collapsedDates[dateKey];
-                return `<div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden"><div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between cursor-pointer" onclick="collapsedDates['${dateKey}']=!collapsedDates['${dateKey}'];renderOrders()"><span class="text-xs font-bold">${g.label} (${g.items.length})</span></div><div class="${isCollapsed ? 'hidden' : 'divide-y divide-slate-100'}">${g.items.map(o => `<div class="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"><div><span class="text-xs font-extrabold">${o.id}</span> • <span class="text-xs font-bold text-blue-700">${o.customer}</span> • <span class="text-[10px] font-bold">${o.method}</span><p class="text-[11px] text-slate-500">${o.time} • ${o.cashierName}</p></div><div class="flex flex-wrap items-center gap-2"><span class="text-xs font-extrabold">${formatRp(o.total)}</span><select onchange="updateOrderStatus('${o.id}', this.value)" class="px-2 py-1 border rounded-lg text-xs font-bold"><option value="Antri" ${o.status==='Antri'?'selected':''}>Antri</option><option value="Diproses" ${o.status==='Diproses'?'selected':''}>Diproses</option><option value="Selesai" ${o.status==='Selesai'?'selected':''}>Selesai</option><option value="Diambil" ${o.status==='Diambil'?'selected':''}>Diambil</option></select>${o.status!=='Diambil'?`<button onclick="updateOrderStatus('${o.id}','Diambil')" class="px-2.5 py-1 bg-emerald-600 text-white rounded-lg text-xs font-bold">Ambil</button>`:''}<button onclick="reprintOrder('${o.id}')" class="px-2.5 py-1 bg-blue-50 text-blue-700 rounded-lg text-xs font-bold">Print</button>${(currentUser && currentUser.role === 'admin') ? `<button onclick="deleteOrder('${o.id}')" class="px-2.5 py-1 bg-rose-50 text-rose-600 rounded-lg text-xs font-bold">Hapus</button>` : ''}</div></div>`).join('')}</div></div>`;
+                return `<div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden"><div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between cursor-pointer" onclick="collapsedDates['${dateKey}']=!collapsedDates['${dateKey}'];renderOrders()"><span class="text-xs font-bold">${g.label} (${g.items.length})</span></div><div class="${isCollapsed ? 'hidden' : 'divide-y divide-slate-100'}">${g.items.map(o => `<div class="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"><div><span class="text-xs font-extrabold">${o.id}</span> • <span class="text-xs font-bold text-blue-700">${o.customer}</span> • <span class="text-[10px] font-bold">${o.method}</span><p class="text-[11px] text-slate-500">${o.time} • ${o.cashierName}</p></div><div class="flex flex-wrap items-center gap-2"><span class="text-xs font-extrabold">${formatRp(o.total)}</span><select onchange="updateOrderStatus('${o.id}', this.value)" class="px-2 py-1 border rounded-lg text-xs font-bold"><option value="Antri" ${o.status==='Antri'?'selected':''}>Antri</option><option value="Diproses" ${o.status==='Diproses'?'selected':''}>Diproses</option><option value="Selesai" ${o.status==='Selesai'?'selected':''}>Selesai</option><option value="Diambil" ${o.status==='Diambil'?'selected':''}>Diambil</option></select>${o.status!=='Diambil'?`<button onclick="updateOrderStatus('${o.id}','Diambil')" class="px-2.5 py-1 bg-emerald-600 text-white rounded-lg text-xs font-bold">Ambil</button>`:''}<button onclick="openEditOrderModal('${o.id}')" class="px-2.5 py-1 bg-amber-50 text-amber-700 rounded-lg text-xs font-bold">Edit</button><button onclick="reprintOrder('${o.id}')" class="px-2.5 py-1 bg-blue-50 text-blue-700 rounded-lg text-xs font-bold">Print</button>${(currentUser && currentUser.role === 'admin') ? `<button onclick="deleteOrder('${o.id}')" class="px-2.5 py-1 bg-rose-50 text-rose-600 rounded-lg text-xs font-bold">Hapus</button>` : ''}</div></div>`).join('')}</div></div>`;
             }).join('');
         }
-        function updateOrderStatus(id, st) { const o = state.orders.find(x => x.id === id); if (!o) return; o.status = st; if (st === 'Diambil' && (o.method === 'DP' || o.method === 'Piutang')) { o.paid = o.total; o.settledOnPickup = true; } saveState(); refreshAll(); }
+        function updateOrderStatus(id, st) {
+            const o = state.orders.find(x => x.id === id);
+            if (!o) return;
+            if (st === 'Diambil' && (o.method === 'DP' || o.method === 'Piutang') && Number(o.paid || 0) < Number(o.total || 0)) {
+                openPickupPayModal(o);
+                renderOrders();
+                return;
+            }
+            o.status = st;
+            saveState();
+            refreshAll();
+        }
+        function openPickupPayModal(o) {
+            const total = Number(o.total || 0), paidBefore = Number(o.paid || 0), remaining = Math.max(0, total - paidBefore);
+            document.getElementById('pp-order-id').value = o.id;
+            document.getElementById('pp-id-label').textContent = o.id;
+            document.getElementById('pp-cust-label').textContent = o.customer;
+            document.getElementById('pp-total').textContent = formatRp(total);
+            document.getElementById('pp-paid-before').textContent = formatRp(paidBefore);
+            document.getElementById('pp-remaining').textContent = formatRp(remaining);
+            document.getElementById('pp-pay-input').value = remaining;
+            calcPickupPayDiff();
+            openModal('pickup-pay-modal');
+            lucide.createIcons();
+        }
+        function closePickupPayModal() {
+            closeModal('pickup-pay-modal');
+            renderOrders();
+        }
+        function calcPickupPayDiff() {
+            const o = state.orders.find(x => x.id === document.getElementById('pp-order-id').value);
+            if (!o) return;
+            const remaining = Math.max(0, Number(o.total || 0) - Number(o.paid || 0));
+            const payNow = Math.max(0, parseFloat(document.getElementById('pp-pay-input').value) || 0);
+            const diff = payNow - remaining;
+            document.getElementById('pp-diff-label').textContent = diff < 0 ? 'Masih Kurang' : 'Kembalian';
+            document.getElementById('pp-diff-value').textContent = formatRp(Math.abs(diff));
+            document.getElementById('pp-diff-value').className = diff < 0 ? 'text-rose-600' : 'text-emerald-700';
+        }
+        function confirmPickupPayment() {
+            const o = state.orders.find(x => x.id === document.getElementById('pp-order-id').value);
+            if (!o) return;
+            const payNow = Math.max(0, parseFloat(document.getElementById('pp-pay-input').value) || 0);
+            o.paid = Math.min(Number(o.total || 0), Number(o.paid || 0) + payNow);
+            o.status = 'Diambil';
+            if (o.paid >= o.total) o.settledOnPickup = true;
+            saveState();
+            closeModal('pickup-pay-modal');
+            refreshAll();
+            showToast('Pembayaran dicatat & pesanan diambil!');
+        }
+        let editingOrderItems = [];
+        function openEditOrderModal(id) {
+            const o = state.orders.find(x => x.id === id);
+            if (!o) return;
+            document.getElementById('eo-order-id').value = o.id;
+            document.getElementById('eo-id-title').textContent = `(${o.id})`;
+            document.getElementById('eo-customer').value = o.customer || '';
+            document.getElementById('eo-method').value = o.method || 'Tunai';
+            document.getElementById('eo-note').value = o.note || '';
+            document.getElementById('eo-discount').value = Number(o.discount || 0);
+            document.getElementById('eo-paid').value = Number(o.paid || 0);
+            editingOrderItems = JSON.parse(JSON.stringify(o.items || []));
+            renderEditOrderItems();
+            openModal('edit-order-modal');
+            lucide.createIcons();
+        }
+        function renderEditOrderItems() {
+            const list = document.getElementById('eo-items-list');
+            list.innerHTML = editingOrderItems.map((it, idx) => `<div class="grid grid-cols-12 gap-1.5 items-center bg-slate-50 border border-slate-200 rounded-lg p-2">
+                <input type="text" value="${(it.name || '').replace(/"/g, '&quot;')}" onchange="editingOrderItems[${idx}].name=this.value" placeholder="Nama item" class="col-span-5 px-2 py-1 border border-slate-300 rounded text-xs">
+                <input type="number" min="1" value="${it.qty || 1}" oninput="editingOrderItems[${idx}].qty=Math.max(1,parseInt(this.value)||1);recalcEditOrderTotal()" class="col-span-2 px-1.5 py-1 border border-slate-300 rounded text-xs text-center font-bold">
+                <input type="number" min="0" value="${it.price || 0}" oninput="editingOrderItems[${idx}].price=Math.max(0,parseFloat(this.value)||0);recalcEditOrderTotal()" class="col-span-4 px-2 py-1 border border-slate-300 rounded text-xs text-right font-bold">
+                <button type="button" onclick="editingOrderItems.splice(${idx},1);renderEditOrderItems()" class="col-span-1 text-rose-500 hover:text-rose-700 font-bold text-center">✕</button>
+            </div>`).join('') || `<p class="text-slate-400 italic text-center py-2">Belum ada item.</p>`;
+            recalcEditOrderTotal();
+        }
+        function addEditOrderItem() {
+            editingOrderItems.push({ id: 'edit-' + Date.now(), name: 'Item Baru', price: 0, qty: 1, unit: 'pcs', isCustom: true });
+            renderEditOrderItems();
+        }
+        function recalcEditOrderTotal() {
+            const sub = editingOrderItems.reduce((s, it) => s + (Number(it.qty || 0) * Number(it.price || 0)), 0);
+            const disc = Math.max(0, parseFloat(document.getElementById('eo-discount').value) || 0);
+            document.getElementById('eo-total-preview').textContent = formatRp(Math.max(0, sub - disc));
+        }
+        function saveEditedOrder() {
+            const o = state.orders.find(x => x.id === document.getElementById('eo-order-id').value);
+            if (!o) return;
+            if (!editingOrderItems.length) return showToast('Pesanan minimal harus memiliki 1 item!');
+            const sub = editingOrderItems.reduce((s, it) => s + (Number(it.qty || 0) * Number(it.price || 0)), 0);
+            const disc = Math.max(0, parseFloat(document.getElementById('eo-discount').value) || 0);
+            o.customer = document.getElementById('eo-customer').value.trim() || 'Umum';
+            o.method = document.getElementById('eo-method').value;
+            o.note = document.getElementById('eo-note').value.trim();
+            o.discount = disc;
+            o.items = JSON.parse(JSON.stringify(editingOrderItems));
+            o.total = Math.max(0, sub - disc);
+            o.paid = Math.max(0, parseFloat(document.getElementById('eo-paid').value) || 0);
+            saveState();
+            closeModal('edit-order-modal');
+            refreshAll();
+            showToast('Pesanan berhasil diperbarui!');
+        }
         function reprintOrder(id) { const o = state.orders.find(x => x.id === id); if (o) showReceipt(o); }
         function deleteOrder(id) {
             if (!currentUser || currentUser.role !== 'admin') return showToast('Hanya Admin yang dapat menghapus pesanan!');
