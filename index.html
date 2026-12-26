@@ -554,7 +554,10 @@
                                 <option value="admin">Admin</option>
                             </select>
                         </div>
-                        <button onclick="saveEmployee()" class="w-full py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-xs">Simpan Akun Karyawan</button>
+                        <div class="flex gap-2">
+                            <button onclick="saveEmployee()" id="btn-save-emp" class="flex-1 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-xs">Simpan Akun Karyawan</button>
+                            <button onclick="cancelEmployeeEdit()" id="btn-cancel-emp" class="hidden px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-xl font-bold text-xs">Batal</button>
+                        </div>
                         <div id="emp-list" class="divide-y divide-slate-100 border border-slate-100 rounded-xl overflow-hidden"></div>
                     </div>
                 </div>
@@ -793,6 +796,10 @@
                 if (!state.customers) state.customers = [{ id: 'c1', name: 'Umum', phone: '-', addr: '-' }];
                 lastServerUpdatedAt = res.updatedAt || null;
                 localStorage.setItem('dwi_printing_pos_v3', JSON.stringify(state));
+                if (currentUser) {
+                    const updatedEmp = state.employees.find(e => e.id === currentUser.id);
+                    if (updatedEmp) currentUser = updatedEmp;
+                }
                 applyStoreBranding(); renderLoginUsers();
                 if (currentUser) refreshAll();
                 setSyncStatus('Tersinkron Otomatis', 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100');
@@ -875,8 +882,14 @@
                 if (res && res.ok && res.data) {
                     if (!silent || !lastServerUpdatedAt || res.updatedAt !== lastServerUpdatedAt) {
                         state = Object.assign({}, JSON.parse(JSON.stringify(DEFAULT_STATE)), res.data);
+                        if (!state.shifts) state.shifts = [];
+                        if (!state.customers) state.customers = [{ id: 'c1', name: 'Umum', phone: '-', addr: '-' }];
                         lastServerUpdatedAt = res.updatedAt || null;
                         localStorage.setItem('dwi_printing_pos_v3', JSON.stringify(state));
+                        if (currentUser) {
+                            const updatedEmp = state.employees.find(e => e.id === currentUser.id);
+                            if (updatedEmp) currentUser = updatedEmp;
+                        }
                         applyStoreBranding(); renderLoginUsers();
                         if (currentUser) refreshAll();
                     }
@@ -911,6 +924,7 @@
             document.querySelectorAll('.admin-only').forEach(el => { el.style.display = emp.role === 'admin' ? 'flex' : 'none'; });
             document.getElementById('login-pin').value = '';
             switchTab('dashboard'); showToast(`Login sebagai ${emp.name}`);
+            if (canSyncRemote()) syncWithServer(true);
         }
         function doLogout() { currentUser = null; document.getElementById('app-wrapper').classList.add('hidden'); document.getElementById('login-screen').classList.remove('hidden'); renderLoginUsers(); }
 
@@ -1103,8 +1117,16 @@
             filtered.forEach(o => { if (!groups[o.dateKey]) groups[o.dateKey] = { label: o.dateLabel || o.dateKey, items: [] }; groups[o.dateKey].items.push(o); });
             container.innerHTML = Object.keys(groups).sort().reverse().map(dateKey => {
                 const g = groups[dateKey], isCollapsed = collapsedDates[dateKey];
-                return `<div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden"><div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between cursor-pointer" onclick="collapsedDates['${dateKey}']=!collapsedDates['${dateKey}'];renderOrders()"><span class="text-xs font-bold">${g.label} (${g.items.length})</span></div><div class="${isCollapsed ? 'hidden' : 'divide-y divide-slate-100'}">${g.items.map(o => `<div class="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"><div><span class="text-xs font-extrabold">${o.id}</span> • <span class="text-xs font-bold text-blue-700">${o.customer}</span> • <span class="text-[10px] font-bold">${o.method}</span><p class="text-[11px] text-slate-500">${o.time} • ${o.cashierName}</p></div><div class="flex flex-wrap items-center gap-2"><span class="text-xs font-extrabold">${formatRp(o.total)}</span><select onchange="updateOrderStatus('${o.id}', this.value)" class="px-2 py-1 border rounded-lg text-xs font-bold"><option value="Antri" ${o.status==='Antri'?'selected':''}>Antri</option><option value="Diproses" ${o.status==='Diproses'?'selected':''}>Diproses</option><option value="Selesai" ${o.status==='Selesai'?'selected':''}>Selesai</option><option value="Diambil" ${o.status==='Diambil'?'selected':''}>Diambil</option></select>${o.status!=='Diambil'?`<button onclick="updateOrderStatus('${o.id}','Diambil')" class="px-2.5 py-1 bg-emerald-600 text-white rounded-lg text-xs font-bold">Ambil</button>`:''}<button onclick="reprintOrder('${o.id}')" class="px-2.5 py-1 bg-blue-50 text-blue-700 rounded-lg text-xs font-bold">Print</button><button onclick="deleteOrder('${o.id}')" class="px-2.5 py-1 bg-rose-50 text-rose-600 rounded-lg text-xs font-bold">Hapus</button></div></div>`).join('')}</div></div>`;
+                return `<div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden"><div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between cursor-pointer" onclick="collapsedDates['${dateKey}']=!collapsedDates['${dateKey}'];renderOrders()"><span class="text-xs font-bold">${g.label} (${g.items.length})</span></div><div class="${isCollapsed ? 'hidden' : 'divide-y divide-slate-100'}">${g.items.map(o => `<div class="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"><div><span class="text-xs font-extrabold">${o.id}</span> • <span class="text-xs font-bold text-blue-700">${o.customer}</span> • <span class="text-[10px] font-bold">${o.method}</span><p class="text-[11px] text-slate-500">${o.time} • ${o.cashierName}</p></div><div class="flex flex-wrap items-center gap-2"><span class="text-xs font-extrabold">${formatRp(o.total)}</span><select onchange="updateOrderStatus('${o.id}', this.value)" class="px-2 py-1 border rounded-lg text-xs font-bold"><option value="Antri" ${o.status==='Antri'?'selected':''}>Antri</option><option value="Diproses" ${o.status==='Diproses'?'selected':''}>Diproses</option><option value="Selesai" ${o.status==='Selesai'?'selected':''}>Selesai</option><option value="Diambil" ${o.status==='Diambil'?'selected':''}>Diambil</option></select>${o.status!=='Diambil'?`<button onclick="updateOrderStatus('${o.id}','Diambil')" class="px-2.5 py-1 bg-emerald-600 text-white rounded-lg text-xs font-bold">Ambil</button>`:''}<button onclick="reprintOrder('${o.id}')" class="px-2.5 py-1 bg-blue-50 text-blue-700 rounded-lg text-xs font-bold">Print</button>${(currentUser && currentUser.role === 'admin') ? `<button onclick="deleteOrder('${o.id}')" class="px-2.5 py-1 bg-rose-50 text-rose-600 rounded-lg text-xs font-bold">Hapus</button>` : ''}</div></div>`).join('')}</div></div>`;
             }).join('');
+        }
+        function updateOrderStatus(id, st) { const o = state.orders.find(x => x.id === id); if (!o) return; o.status = st; if (st === 'Diambil' && (o.method === 'DP' || o.method === 'Piutang')) { o.paid = o.total; o.settledOnPickup = true; } saveState(); refreshAll(); }
+        function reprintOrder(id) { const o = state.orders.find(x => x.id === id); if (o) showReceipt(o); }
+        function deleteOrder(id) {
+            if (!currentUser || currentUser.role !== 'admin') return showToast('Hanya Admin yang dapat menghapus pesanan!');
+            state.orders = state.orders.filter(x => x.id !== id);
+            saveState();
+            refreshAll();
         }
         function updateOrderStatus(id, st) { const o = state.orders.find(x => x.id === id); if (!o) return; o.status = st; if (st === 'Diambil' && (o.method === 'DP' || o.method === 'Piutang')) { o.paid = o.total; o.settledOnPickup = true; } saveState(); refreshAll(); }
         function reprintOrder(id) { const o = state.orders.find(x => x.id === id); if (o) showReceipt(o); }
@@ -1186,11 +1208,42 @@
         }
         function saveEmployee() {
             const editId = document.getElementById('emp-edit-id').value, name = document.getElementById('emp-name').value.trim(), pin = document.getElementById('emp-pin').value.trim(), role = document.getElementById('emp-role').value;
-            if (!name || !pin) return;
-            if (editId) { const i = state.employees.findIndex(e => e.id === editId); if (i >= 0) state.employees[i] = Object.assign(state.employees[i], { name, pin, role }); }
-            else state.employees.push({ id: 'emp-' + Date.now(), name, pin, role, modal: 0 });
-            document.getElementById('emp-edit-id').value = ''; document.getElementById('emp-name').value = ''; document.getElementById('emp-pin').value = '';
+            if (!name || !pin) return showToast('Nama dan PIN wajib diisi!');
+            if (editId) {
+                const i = state.employees.findIndex(e => e.id === editId);
+                if (i >= 0) {
+                    state.employees[i] = Object.assign(state.employees[i], { name, pin, role });
+                    if (currentUser && currentUser.id === editId) {
+                        currentUser = state.employees[i];
+                        document.getElementById('sidebar-user-badge').textContent = `${currentUser.name} • ${currentUser.role.toUpperCase()}`;
+                    }
+                }
+                showToast('Akun berhasil diperbarui!');
+            } else {
+                state.employees.push({ id: 'emp-' + Date.now(), name, pin, role, modal: 0 });
+                showToast('Akun karyawan baru ditambahkan!');
+            }
+            cancelEmployeeEdit();
             saveState(); renderSettings(); renderLoginUsers();
+        }
+        function editEmployee(id) {
+            const e = state.employees.find(x => x.id === id);
+            if (!e) return;
+            document.getElementById('emp-edit-id').value = e.id;
+            document.getElementById('emp-name').value = e.name;
+            document.getElementById('emp-pin').value = e.pin;
+            document.getElementById('emp-role').value = e.role;
+            document.getElementById('btn-save-emp').textContent = 'Update Akun';
+            document.getElementById('btn-cancel-emp').classList.remove('hidden');
+            document.getElementById('emp-name').focus();
+        }
+        function cancelEmployeeEdit() {
+            document.getElementById('emp-edit-id').value = '';
+            document.getElementById('emp-name').value = '';
+            document.getElementById('emp-pin').value = '';
+            document.getElementById('emp-role').value = 'karyawan';
+            document.getElementById('btn-save-emp').textContent = 'Simpan Akun Karyawan';
+            document.getElementById('btn-cancel-emp').classList.add('hidden');
         }
         function editEmployee(id) { const e = state.employees.find(x => x.id === id); if (!e) return; document.getElementById('emp-edit-id').value = e.id; document.getElementById('emp-name').value = e.name; document.getElementById('emp-pin').value = e.pin; document.getElementById('emp-role').value = e.role; }
 
