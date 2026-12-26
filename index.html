@@ -543,6 +543,33 @@
         </div>
     </div>
 
+    <div id="close-shift-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden">
+            <div class="px-5 py-4 bg-amber-600 text-white flex items-center justify-between">
+                <h3 class="font-bold text-sm">Rekap Tutup Kasir</h3>
+                <button onclick="closeModal('close-shift-modal')"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <div class="p-5 space-y-3 text-xs">
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-1.5">
+                    <div class="flex justify-between"><span>Akun / Kasir</span><span id="cs-name" class="font-bold text-slate-800">-</span></div>
+                    <div class="flex justify-between"><span>Tanggal</span><span id="cs-date" class="font-bold">-</span></div>
+                    <div class="flex justify-between pt-1.5 border-t border-slate-200"><span>Modal Awal</span><span id="cs-capital" class="font-bold text-emerald-700">Rp 0</span></div>
+                    <div class="flex justify-between"><span>Jumlah Transaksi</span><span id="cs-count" class="font-bold text-blue-700">0 transaksi</span></div>
+                    <div class="flex justify-between"><span>Total Omzet Hari Ini</span><span id="cs-omzet" class="font-bold text-blue-700">Rp 0</span></div>
+                    <div class="flex justify-between"><span>Pengeluaran Hari Ini</span><span id="cs-expense" class="font-bold text-rose-600">Rp 0</span></div>
+                    <div class="flex justify-between pt-1.5 border-t border-slate-200 text-sm font-extrabold text-slate-900">
+                        <span>Saldo Akhir (Laci)</span>
+                        <span id="cs-final">Rp 0</span>
+                    </div>
+                </div>
+                <div class="flex gap-2">
+                    <button onclick="closeModal('close-shift-modal')" class="flex-1 py-2.5 bg-slate-200 text-slate-800 rounded-xl font-bold text-sm">Batal</button>
+                    <button onclick="confirmCloseShift()" class="flex-1 py-2.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl font-bold text-sm">Tutup &amp; Keluar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <div id="pickup-pay-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
         <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden">
             <div class="px-5 py-4 bg-emerald-600 text-white flex items-center justify-between">
@@ -779,11 +806,25 @@
                     })
                     .saveAppData(payload);
             } else {
-                fetch(getGasApiUrl(), { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: payload })
-                    .then(r => r.json())
+                const url = getGasApiUrl();
+                fetch(url + '?_t=' + Date.now(), {
+                    method: 'POST',
+                    redirect: 'follow',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: payload
+                })
+                    .then(async r => {
+                        const text = await r.text();
+                        try { return JSON.parse(text); } catch (e) { return { ok: r.ok }; }
+                    })
                     .then(res => {
                         isSyncing = false;
-                        if (res && res.ok) { lastServerUpdatedAt = res.updatedAt || null; setSyncStatus('Tersinkron Otomatis', 'bg-emerald-50 text-emerald-700 border-emerald-200'); }
+                        if (res && res.ok) {
+                            lastServerUpdatedAt = res.updatedAt || lastServerUpdatedAt;
+                            setSyncStatus('Tersinkron Otomatis', 'bg-emerald-50 text-emerald-700 border-emerald-200');
+                        } else {
+                            setSyncStatus('Gagal Simpan', 'bg-rose-50 text-rose-700 border-rose-200');
+                        }
                     })
                     .catch(() => { isSyncing = false; setSyncStatus('Simpan Lokal', 'bg-amber-50 text-amber-700 border-amber-200'); });
             }
@@ -845,6 +886,10 @@
             const logoSrc = (state.settings.logo || '').trim();
             const phone = (state.settings.phone || '').trim();
             const footer = (state.settings.footer || 'Terima kasih atas kepercayaan Anda!').trim();
+            const total = Number(o.total || 0);
+            const rawPaid = Number(o.paid || 0);
+            const isInstantPaid = (o.method === 'Tunai' || o.method === 'QRIS') && rawPaid < total;
+            const displayPaid = isInstantPaid ? total : rawPaid;
             const itemsHtml = o.items.map(i => `
                 <div style="margin-bottom:5px;">
                     <div style="font-weight:bold;">${i.name}</div>
@@ -878,9 +923,9 @@
                 ${itemsHtml}
                 <div style="border-top:1px dashed #000;margin:6px 0;"></div>
                 ${discHtml}
-                <div style="display:flex;justify-content:space-between;font-weight:bold;font-size:11px;"><span>TOTAL</span><span>${formatRp(o.total)}</span></div>
-                <div style="display:flex;justify-content:space-between;"><span>Bayar</span><span>${formatRp(o.paid)}</span></div>
-                <div style="display:flex;justify-content:space-between;font-weight:bold;"><span>${o.paid < o.total ? 'Sisa Tagihan' : 'Kembalian'}</span><span>${formatRp(Math.abs(o.paid - o.total))}</span></div>
+                <div style="display:flex;justify-content:space-between;font-weight:bold;font-size:11px;"><span>TOTAL</span><span>${formatRp(total)}</span></div>
+                <div style="display:flex;justify-content:space-between;"><span>Bayar</span><span>${formatRp(displayPaid)}</span></div>
+                <div style="display:flex;justify-content:space-between;font-weight:bold;"><span>${displayPaid < total ? 'Sisa Tagihan' : 'Kembalian'}</span><span>${formatRp(Math.abs(displayPaid - total))}</span></div>
                 ${noteHtml}
                 <div style="border-top:1px dashed #000;margin:6px 0 4px 0;"></div>
                 <div style="text-align:center;font-size:8.5px;white-space:pre-line;">${footer}</div>
@@ -940,9 +985,12 @@
             if (Number(o.discount || 0) > 0) {
                 t += lr('Diskon', '-' + formatRp(o.discount));
             }
-            t += lr('TOTAL', formatRp(o.total));
-            t += lr('Bayar', formatRp(o.paid));
-            t += lr(o.paid < o.total ? 'Sisa Tagihan' : 'Kembalian', formatRp(Math.abs(o.paid - o.total)));
+            const btTotal = Number(o.total || 0);
+            const btRawPaid = Number(o.paid || 0);
+            const btDisplayPaid = (o.method === 'Tunai' || o.method === 'QRIS') && btRawPaid < btTotal ? btTotal : btRawPaid;
+            t += lr('TOTAL', formatRp(btTotal));
+            t += lr('Bayar', formatRp(btDisplayPaid));
+            t += lr(btDisplayPaid < btTotal ? 'Sisa Tagihan' : 'Kembalian', formatRp(Math.abs(btDisplayPaid - btTotal)));
             if ((o.note || '').trim()) {
                 t += line;
                 t += 'Catatan: ' + o.note.trim() + '\n';
@@ -1068,6 +1116,12 @@
         }
         function saveAndPay() {
             if (cart.length === 0) return;
+            const total = getCartTotal();
+            const method = document.getElementById('cart-method').value;
+            let paid = Math.max(0, parseFloat(document.getElementById('cart-paid').value) || 0);
+            if ((method === 'Tunai' || method === 'QRIS') && paid <= 0) {
+                paid = total;
+            }
             const now = new Date(), order = {
                 id: generateInvoiceId(), dateKey: getTodayKey(),
                 dateLabel: now.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }),
@@ -1076,8 +1130,8 @@
                 note: document.getElementById('cart-note').value.trim(),
                 cashierId: currentUser.id, cashierName: currentUser.name, items: JSON.parse(JSON.stringify(cart)),
                 discount: Math.max(0, parseFloat(document.getElementById('cart-discount').value) || 0),
-                total: getCartTotal(), paid: Math.max(0, parseFloat(document.getElementById('cart-paid').value) || 0),
-                method: document.getElementById('cart-method').value, status: 'Antri'
+                total: total, paid: paid,
+                method: method, status: 'Antri'
             };
             state.orders.unshift(order); saveState(); clearCart(); document.getElementById('cart-customer').value = '';
             refreshAll(); showReceipt(order);
@@ -1292,31 +1346,91 @@
             const gasUrl = document.getElementById('set-gas-url').value.trim();
             GAS_API_URL = gasUrl;
             localStorage.setItem('dwi_printing_gas_url', gasUrl);
-            state.settings = { logo: document.getElementById('set-logo').value.trim(), name: document.getElementById('set-name').value.trim() || 'DWI PRINTING', address: document.getElementById('set-address').value.trim(), phone: document.getElementById('set-phone').value.trim(), footer: document.getElementById('set-footer').value.trim(), autoBluetooth: document.getElementById('set-auto-bt').checked, gasUrl };
-            saveState(); applyStoreBranding(); showToast('Pengaturan disimpan!');
+            state.settings = {
+                logo: document.getElementById('set-logo').value.trim(),
+                name: document.getElementById('set-name').value.trim() || 'DWI PRINTING',
+                address: document.getElementById('set-address').value.trim(),
+                phone: document.getElementById('set-phone').value.trim(),
+                footer: document.getElementById('set-footer').value.trim(),
+                autoBluetooth: document.getElementById('set-auto-bt').checked,
+                gasUrl
+            };
+            saveState();
+            applyStoreBranding();
+            showToast('Pengaturan toko disimpan!');
         }
-        function testSpreadsheetSync() { saveSettings(); if (!canSyncRemote()) return showToast('Isi URL Web App /exec terlebih dahulu!'); syncWithServer(false); }
+        function testSpreadsheetSync() {
+            saveSettings();
+            if (!getGasApiUrl()) {
+                return showToast('Isi URL Web App /exec terlebih dahulu!');
+            }
+            syncWithServer(false);
+        }
         function saveEmployee() {
-            const editId = document.getElementById('emp-edit-id').value, name = document.getElementById('emp-name').value.trim(), pin = document.getElementById('emp-pin').value.trim(), role = document.getElementById('emp-role').value;
+            const editId = document.getElementById('emp-edit-id').value;
+            const name = document.getElementById('emp-name').value.trim();
+            const pin = document.getElementById('emp-pin').value.trim();
+            const role = document.getElementById('emp-role').value;
             if (!name || !pin) return showToast('Nama dan PIN wajib diisi!');
             if (editId) {
                 const i = state.employees.findIndex(e => e.id === editId);
-                if (i >= 0) { state.employees[i] = Object.assign(state.employees[i], { name, pin, role }); if (currentUser && currentUser.id === editId) currentUser = state.employees[i]; }
-                showToast('Akun diperbarui!');
-            } else { state.employees.push({ id: 'emp-' + Date.now(), name, pin, role, modal: 0 }); showToast('Akun ditambahkan!'); }
-            cancelEmployeeEdit(); saveState(); renderSettings(); renderLoginUsers();
+                if (i >= 0) {
+                    state.employees[i].name = name;
+                    state.employees[i].pin = pin;
+                    state.employees[i].role = role;
+                }
+                showToast('Akun karyawan diperbarui!');
+            } else {
+                state.employees.push({ id: 'emp-' + Date.now(), name, pin, role, modal: 0 });
+                showToast('Akun karyawan ditambahkan!');
+            }
+            cancelEmployeeEdit();
+            saveState();
+            renderLoginUsers();
+            renderSettings();
         }
         function editEmployee(id) {
-            const e = state.employees.find(x => x.id === id); if (!e) return;
-            document.getElementById('emp-edit-id').value = e.id; document.getElementById('emp-name').value = e.name; document.getElementById('emp-pin').value = e.pin; document.getElementById('emp-role').value = e.role;
-            document.getElementById('btn-save-emp').textContent = 'Update Akun'; document.getElementById('btn-cancel-emp').classList.remove('hidden');
+            const e = state.employees.find(x => x.id === id);
+            if (!e) return;
+            document.getElementById('emp-edit-id').value = e.id;
+            document.getElementById('emp-name').value = e.name;
+            document.getElementById('emp-pin').value = e.pin;
+            document.getElementById('emp-role').value = e.role;
+            document.getElementById('btn-save-emp').textContent = 'Update Akun Karyawan';
+            document.getElementById('btn-cancel-emp').classList.remove('hidden');
         }
         function cancelEmployeeEdit() {
-            document.getElementById('emp-edit-id').value = ''; document.getElementById('emp-name').value = ''; document.getElementById('emp-pin').value = ''; document.getElementById('emp-role').value = 'karyawan';
-            document.getElementById('btn-save-emp').textContent = 'Simpan Akun Karyawan'; document.getElementById('btn-cancel-emp').classList.add('hidden');
+            document.getElementById('emp-edit-id').value = '';
+            document.getElementById('emp-name').value = '';
+            document.getElementById('emp-pin').value = '';
+            document.getElementById('emp-role').value = 'karyawan';
+            document.getElementById('btn-save-emp').textContent = 'Simpan Akun Karyawan';
+            document.getElementById('btn-cancel-emp').classList.add('hidden');
         }
+        function openCloseShiftModal() {
+            if (!currentUser) return;
+            const today = getTodayKey();
+            const myOrders = state.orders.filter(o => o.dateKey === today && o.cashierId === currentUser.id);
+            const myExps = state.expenses.filter(x => x.dateKey === today && x.userId === currentUser.id);
+            const capital = Number(currentUser.modal || 0);
+            const omzet = myOrders.reduce((s, o) => s + getOmzetValue(o), 0);
+            const expTotal = myExps.reduce((s, x) => s + Number(x.amount || 0), 0);
+            const finalCash = capital + omzet - expTotal;
 
-        function openCloseShiftModal() { doLogout(); }
+            document.getElementById('cs-name').textContent = `${currentUser.name} (${currentUser.role.toUpperCase()})`;
+            document.getElementById('cs-date').textContent = today;
+            document.getElementById('cs-capital').textContent = formatRp(capital);
+            document.getElementById('cs-count').textContent = `${myOrders.length} transaksi`;
+            document.getElementById('cs-omzet').textContent = formatRp(omzet);
+            document.getElementById('cs-expense').textContent = formatRp(expTotal);
+            document.getElementById('cs-final').textContent = formatRp(finalCash);
+            openModal('close-shift-modal');
+            lucide.createIcons();
+        }
+        function confirmCloseShift() {
+            closeModal('close-shift-modal');
+            doLogout();
+        }
         function renderDashboard() {
             if (!currentUser) return;
             const today = getTodayKey();
