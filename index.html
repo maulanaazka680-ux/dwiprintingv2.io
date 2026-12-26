@@ -21,10 +21,7 @@
         ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
         /* Print Styles for 58mm Thermal Receipt / PDF */
         @media print {
-            @page {
-                size: 58mm auto; /* Fit to width kertas thermal 58mm */
-                margin: 0;
-            }
+            @page { size: 58mm auto; margin: 0; }
             html, body {
                 width: 100% !important;
                 max-width: 58mm !important;
@@ -35,15 +32,8 @@
                 -webkit-print-color-adjust: exact !important;
                 print-color-adjust: exact !important;
             }
-            body * {
-                visibility: hidden !important;
-            }
-            #receipt-modal,
-            #receipt-modal > div,
-            #receipt-content,
-            #receipt-content * {
-                visibility: visible !important;
-            }
+            body * { visibility: hidden !important; }
+            #receipt-modal, #receipt-modal > div, #receipt-content, #receipt-content * { visibility: visible !important; }
             #receipt-modal {
                 position: fixed !important;
                 left: 0 !important;
@@ -55,94 +45,19 @@
                 background: #ffffff !important;
                 padding: 0 !important;
                 margin: 0 !important;
-                backdrop-filter: none !important;
-            }
-            #receipt-modal > div {
-                width: 100% !important;
-                max-width: 58mm !important;
-                min-width: 0 !important;
-                max-height: none !important;
-                border-radius: 0 !important;
-                box-shadow: none !important;
-                margin: 0 !important;
-                padding: 0 !important;
-                display: block !important;
-                overflow: visible !important;
             }
             #receipt-content {
                 width: 100% !important;
                 max-width: 58mm !important;
                 min-width: 0 !important;
-                max-height: none !important;
-                overflow: visible !important;
                 padding: 1mm !important;
                 margin: 0 !important;
-                box-sizing: border-box !important;
                 font-size: 9.5px !important;
                 line-height: 1.3 !important;
                 color: #000000 !important;
                 background: #ffffff !important;
             }
-            #receipt-content > div {
-                width: 100% !important;
-                max-width: 100% !important;
-                padding: 0 1mm !important;
-            }
-            #receipt-actions,
-            #receipt-modal-close {
-                display: none !important;
-            }
-        }
-
-        /* Mode cetak khusus saat dipicu dari Apps Script */
-        body.printing-receipt-55mm {
-            width: 100% !important;
-            max-width: 58mm !important;
-            height: auto !important;
-            overflow: visible !important;
-            padding: 0 !important;
-            margin: 0 !important;
-            background: #ffffff !important;
-        }
-        body.printing-receipt-55mm > *:not(#receipt-modal) {
-            display: none !important;
-        }
-        body.printing-receipt-55mm #receipt-modal {
-            position: static !important;
-            display: block !important;
-            width: 100% !important;
-            max-width: 58mm !important;
-            height: auto !important;
-            padding: 0 !important;
-            margin: 0 !important;
-            background: #ffffff !important;
-        }
-        body.printing-receipt-55mm #receipt-modal > div {
-            width: 100% !important;
-            max-width: 58mm !important;
-            min-width: 0 !important;
-            box-shadow: none !important;
-            border-radius: 0 !important;
-            margin: 0 !important;
-            padding: 0 !important;
-        }
-        body.printing-receipt-55mm #receipt-modal > div > div:first-child,
-        body.printing-receipt-55mm #receipt-actions {
-            display: none !important;
-        }
-        body.printing-receipt-55mm #receipt-content {
-            width: 100% !important;
-            min-width: 0 !important;
-            max-width: 58mm !important;
-            box-shadow: none !important;
-            border: none !important;
-            padding: 1mm !important;
-            margin: 0 !important;
-        }
-        body.printing-receipt-55mm #receipt-content > div {
-            width: 100% !important;
-            max-width: 100% !important;
-            padding: 0 1mm !important;
+            #receipt-actions { display: none !important; }
         }
     </style>
 </head>
@@ -230,7 +145,7 @@
                     <p id="live-clock" class="text-[11px] text-slate-500 font-medium">--</p>
                 </div>
                 <div class="flex items-center gap-2">
-                    <button onclick="syncWithServer()" class="flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100">
+                    <button onclick="syncWithServer(false)" class="flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100">
                         <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
                         <span id="sync-text">Tersinkron Otomatis</span>
                     </button>
@@ -246,7 +161,7 @@
                             <div class="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center"><i data-lucide="trending-up" class="w-5 h-5"></i></div>
                         </div>
                         <p id="dash-sales-today" class="text-2xl font-extrabold text-slate-900">Rp 0</p>
-                        <p id="dash-trx-count" class="text-[11px] text-emerald-600 font-semibold mt-1">Tunai, QRIS, DP &amp; Diambil</p>
+                        <p class="text-[11px] text-emerald-600 font-semibold mt-1">Tunai, QRIS, DP &amp; Diambil</p>
                     </div>
                     <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
                         <div class="flex items-center justify-between mb-3">
@@ -336,7 +251,7 @@
                     <div class="p-3 border-b border-slate-100 space-y-2 shrink-0">
                         <div class="flex gap-1.5">
                             <input type="text" id="cart-customer" list="customer-datalist" placeholder="Nama Pelanggan (Pilih / Ketik Baru)" class="flex-1 min-w-0 px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-medium">
-                            <button type="button" onclick="quickSaveCustomerFromCart()" title="Simpan pelanggan baru" class="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-bold shrink-0">+ Simpan</button>
+                            <button type="button" onclick="quickSaveCustomerFromCart()" class="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-bold shrink-0">+ Simpan</button>
                         </div>
                         <datalist id="customer-datalist"></datalist>
                         <input type="text" id="cart-note" placeholder="Catatan pesanan (opsional)..." class="w-full px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs">
@@ -359,7 +274,7 @@
                         <div class="flex justify-between items-center">
                             <span class="text-slate-500">Uang Bayar (Rp)</span>
                             <div class="flex items-center gap-1.5">
-                                <button type="button" onclick="setExactCash()" class="px-2 py-1 bg-emerald-100 hover:bg-emerald-200 text-emerald-700 rounded text-[10px] font-bold transition-colors">Uang Pas</button>
+                                <button type="button" onclick="setExactCash()" class="px-2 py-1 bg-emerald-100 hover:bg-emerald-200 text-emerald-700 rounded text-[10px] font-bold">Uang Pas</button>
                                 <input type="number" id="cart-paid" value="0" min="0" oninput="updateCartTotals()" class="w-28 text-right bg-white border border-slate-300 rounded px-2 py-1 font-bold text-blue-700">
                             </div>
                         </div>
@@ -387,13 +302,16 @@
                             class="w-full pl-10 pr-4 py-2 bg-white border border-slate-200 rounded-xl text-sm">
                     </div>
                     <div class="flex gap-1.5 overflow-x-auto pb-1">
-                        <button onclick="filterOrderStatus('Semua')" class="order-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-blue-600 text-white">Semua</button>
-                        <button onclick="filterOrderStatus('Antri')" class="order-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-white border border-slate-200 text-slate-600">Antri</button>
-                        <button onclick="filterOrderStatus('Diproses')" class="order-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-white border border-slate-200 text-slate-600">Diproses</button>
-                        <button onclick="filterOrderStatus('Selesai')" class="order-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-white border border-slate-200 text-slate-600">Selesai</button>
-                        <button onclick="filterOrderStatus('Diambil')" class="order-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-white border border-slate-200 text-slate-600">Diambil</button>
+                        <button onclick="filterOrderStatus('Semua')" data-filter="Semua" class="order-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-blue-600 text-white">Semua</button>
+                        <button onclick="filterOrderStatus('Antri')" data-filter="Antri" class="order-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-white border border-slate-200 text-slate-600">Antri</button>
+                        <button onclick="filterOrderStatus('Diproses')" data-filter="Diproses" class="order-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-white border border-slate-200 text-slate-600">Diproses</button>
+                        <button onclick="filterOrderStatus('Selesai')" data-filter="Selesai" class="order-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-white border border-slate-200 text-slate-600">Selesai</button>
+                        <button onclick="filterOrderStatus('Diambil')" data-filter="Diambil" class="order-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-white border border-slate-200 text-slate-600">Diambil</button>
+                        <button onclick="filterOrderStatus('Piutang')" data-filter="Piutang" class="order-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-white border border-rose-200 text-rose-600">Piutang</button>
                     </div>
                 </div>
+
+                <!-- Catatan Khusus Piutang -->
                 <div id="piutang-summary-box" class="hidden mb-4 bg-rose-50 border border-rose-200 rounded-2xl p-4 space-y-2">
                     <div class="flex items-center justify-between">
                         <h3 class="text-xs font-extrabold text-rose-700 flex items-center gap-1.5"><i data-lucide="alert-circle" class="w-4 h-4"></i> Catatan Khusus Piutang (Belum Lunas)</h3>
@@ -401,6 +319,7 @@
                     </div>
                     <div id="piutang-list" class="space-y-2"></div>
                 </div>
+
                 <div id="orders-container" class="space-y-4"></div>
             </section>
 
@@ -408,15 +327,12 @@
             <section id="tab-pelanggan" class="tab-content flex-1 overflow-y-auto p-4 lg:p-6 hidden">
                 <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
                     <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm h-fit">
-                        <h3 class="font-bold text-slate-800 text-sm mb-4 flex items-center gap-2">
-                            <i data-lucide="user-plus" class="w-4 h-4 text-blue-600"></i>
-                            <span id="cust-form-title">Tambah Data Pelanggan</span>
-                        </h3>
+                        <h3 class="font-bold text-slate-800 text-sm mb-4 flex items-center gap-2"><i data-lucide="user-plus" class="w-4 h-4 text-blue-600"></i> Tambah Data Pelanggan</h3>
                         <input type="hidden" id="cust-edit-id">
                         <div class="space-y-3">
-                            <div><label class="block text-xs font-semibold text-slate-600 mb-1">Nama Pelanggan</label><input type="text" id="cust-name" placeholder="Contoh: Budi Santoso" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"></div>
-                            <div><label class="block text-xs font-semibold text-slate-600 mb-1">No. HP / WhatsApp</label><input type="text" id="cust-phone" placeholder="0812xxxxxxxx" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"></div>
-                            <div><label class="block text-xs font-semibold text-slate-600 mb-1">Alamat (Opsional)</label><input type="text" id="cust-addr" placeholder="Jl. ..." class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"></div>
+                            <div><label class="block text-xs font-semibold text-slate-600 mb-1">Nama Pelanggan</label><input type="text" id="cust-name" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"></div>
+                            <div><label class="block text-xs font-semibold text-slate-600 mb-1">No. HP / WhatsApp</label><input type="text" id="cust-phone" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"></div>
+                            <div><label class="block text-xs font-semibold text-slate-600 mb-1">Alamat</label><input type="text" id="cust-addr" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"></div>
                             <div class="flex gap-2">
                                 <button onclick="saveCustomer()" class="flex-1 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold text-sm">Simpan Pelanggan</button>
                                 <button onclick="resetCustomerForm()" id="btn-cancel-cust" class="hidden px-4 py-2.5 bg-slate-200 text-slate-700 rounded-xl font-bold text-sm">Batal</button>
@@ -424,7 +340,7 @@
                         </div>
                     </div>
                     <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-                        <div class="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                        <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
                             <h3 class="font-bold text-slate-800 text-sm">Daftar Pelanggan</h3>
                             <input type="text" id="cust-search" oninput="renderCustomersTable()" placeholder="Cari pelanggan..." class="px-3 py-1.5 border border-slate-200 rounded-lg text-xs">
                         </div>
@@ -444,15 +360,12 @@
             <section id="tab-produk" class="tab-content flex-1 overflow-y-auto p-4 lg:p-6 hidden">
                 <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
                     <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm h-fit">
-                        <h3 class="font-bold text-slate-800 text-sm mb-4 flex items-center gap-2">
-                            <i data-lucide="package-plus" class="w-4 h-4 text-blue-600"></i>
-                            <span id="prod-form-title">Tambah Produk / Layanan</span>
-                        </h3>
+                        <h3 class="font-bold text-slate-800 text-sm mb-4 flex items-center gap-2"><i data-lucide="package-plus" class="w-4 h-4 text-blue-600"></i> Tambah Produk / Layanan</h3>
                         <input type="hidden" id="prod-edit-id">
                         <div class="space-y-3">
-                            <div><label class="block text-xs font-semibold text-slate-600 mb-1">Nama Barang / Layanan</label><input type="text" id="prod-name" placeholder="Contoh: Cetak A3+ Art Carton" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"></div>
+                            <div><label class="block text-xs font-semibold text-slate-600 mb-1">Nama Barang / Layanan</label><input type="text" id="prod-name" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"></div>
                             <div class="grid grid-cols-2 gap-3">
-                                <div><label class="block text-xs font-semibold text-slate-600 mb-1">Harga Jual (Rp)</label><input type="number" id="prod-price" placeholder="15000" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"></div>
+                                <div><label class="block text-xs font-semibold text-slate-600 mb-1">Harga Jual (Rp)</label><input type="number" id="prod-price" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"></div>
                                 <div><label class="block text-xs font-semibold text-slate-600 mb-1">Satuan</label><input type="text" id="prod-unit" value="pcs" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"></div>
                             </div>
                             <div>
@@ -492,9 +405,9 @@
             <section id="tab-laporan" class="tab-content flex-1 overflow-y-auto p-4 lg:p-6 space-y-5 hidden">
                 <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3">
                     <div class="flex flex-wrap items-center gap-2">
-                        <button onclick="setReportPeriod('harian')" id="rep-btn-harian" class="rep-period-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-blue-600 text-white">Harian</button>
-                        <button onclick="setReportPeriod('bulanan')" id="rep-btn-bulanan" class="rep-period-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-600">Bulanan</button>
-                        <button onclick="setReportPeriod('custom')" id="rep-btn-custom" class="rep-period-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-600">Custom Tanggal</button>
+                        <button onclick="setReportPeriod('harian')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-blue-600 text-white">Harian</button>
+                        <button onclick="setReportPeriod('bulanan')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-600">Bulanan</button>
+                        <button onclick="setReportPeriod('custom')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-600">Custom Tanggal</button>
                         <div id="rep-custom-dates" class="hidden flex items-center gap-2">
                             <input type="date" id="rep-date-start" onchange="renderReport()" class="px-2 py-1 border border-slate-300 rounded-lg text-xs">
                             <span class="text-xs text-slate-500">s/d</span>
@@ -532,7 +445,7 @@
                 <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
                     <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-3">
                         <h3 class="font-bold text-slate-800 text-sm mb-2 flex items-center gap-2"><i data-lucide="store" class="w-4 h-4 text-blue-600"></i> Identitas &amp; Pengaturan Nota</h3>
-                        <div><label class="block text-xs font-semibold text-slate-600 mb-1">URL Logo Toko (Opsional)</label><input type="text" id="set-logo" placeholder="https://..." class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs"></div>
+                        <div><label class="block text-xs font-semibold text-slate-600 mb-1">URL Logo Toko</label><input type="text" id="set-logo" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs"></div>
                         <div><label class="block text-xs font-semibold text-slate-600 mb-1">Nama Toko</label><input type="text" id="set-name" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-bold"></div>
                         <div><label class="block text-xs font-semibold text-slate-600 mb-1">Alamat Toko</label><input type="text" id="set-address" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs"></div>
                         <div><label class="block text-xs font-semibold text-slate-600 mb-1">No. Tlp / WA</label><input type="text" id="set-phone" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs"></div>
@@ -546,7 +459,6 @@
                                 <i data-lucide="sheet" class="w-4 h-4"></i> Sinkron Spreadsheet (URL Web App /exec)
                             </label>
                             <input type="text" id="set-gas-url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2 border border-emerald-300 bg-emerald-50/40 rounded-lg text-xs">
-                            <p class="text-[10px] text-slate-500">Tempelkan URL hasil Deploy Apps Script (berakhiran <b>/exec</b>) untuk sinkronisasi otomatis dari GitHub Pages / browser.</p>
                             <button type="button" onclick="testSpreadsheetSync()" class="w-full py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-xs flex items-center justify-center gap-1.5">
                                 <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Simpan &amp; Tes Sinkron Spreadsheet
                             </button>
@@ -578,21 +490,21 @@
     <!-- ================= MODALS ================= -->
     <div id="banner-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
         <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden">
-            <div class="px-5 py-4 bg-blue-600 text-white flex items-center justify-between"><h3 class="font-bold text-sm flex items-center gap-2"><i data-lucide="ruler" class="w-4 h-4"></i> Hitung Banner + Desain</h3><button onclick="closeModal('banner-modal')"><i data-lucide="x" class="w-5 h-5"></i></button></div>
+            <div class="px-5 py-4 bg-blue-600 text-white flex items-center justify-between"><h3 class="font-bold text-sm">Hitung Banner + Desain</h3><button onclick="closeModal('banner-modal')"><i data-lucide="x" class="w-5 h-5"></i></button></div>
             <div class="p-5 space-y-3 text-xs">
-                <div><label class="block font-semibold text-slate-600 mb-1">Nama Pesanan Banner</label><input type="text" id="bnr-name" value="Cetak Banner Flexi" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"></div>
+                <input type="text" id="bnr-name" value="Cetak Banner Flexi" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm">
                 <div class="grid grid-cols-3 gap-2">
-                    <div><label class="block font-semibold text-slate-600 mb-1">Panjang (m)</label><input type="number" step="0.1" id="bnr-p" value="1" oninput="calcBanner()" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-bold"></div>
-                    <div><label class="block font-semibold text-slate-600 mb-1">Lebar (m)</label><input type="number" step="0.1" id="bnr-l" value="1" oninput="calcBanner()" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-bold"></div>
-                    <div><label class="block font-semibold text-slate-600 mb-1">Qty (pcs)</label><input type="number" min="1" id="bnr-qty" value="1" oninput="calcBanner()" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-bold text-blue-600"></div>
+                    <input type="number" step="0.1" id="bnr-p" value="1" oninput="calcBanner()" class="px-3 py-2 border rounded-lg text-sm font-bold">
+                    <input type="number" step="0.1" id="bnr-l" value="1" oninput="calcBanner()" class="px-3 py-2 border rounded-lg text-sm font-bold">
+                    <input type="number" min="1" id="bnr-qty" value="1" oninput="calcBanner()" class="px-3 py-2 border rounded-lg text-sm font-bold text-blue-600">
                 </div>
                 <div class="grid grid-cols-2 gap-3">
-                    <div><label class="block font-semibold text-slate-600 mb-1">Harga per m²</label><input type="number" id="bnr-price-m" value="20000" oninput="calcBanner()" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"></div>
-                    <div><label class="block font-semibold text-slate-600 mb-1">Biaya Desain</label><input type="number" id="bnr-design" value="15000" oninput="calcBanner()" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"></div>
+                    <input type="number" id="bnr-price-m" value="20000" oninput="calcBanner()" class="px-3 py-2 border rounded-lg text-sm">
+                    <input type="number" id="bnr-design" value="15000" oninput="calcBanner()" class="px-3 py-2 border rounded-lg text-sm">
                 </div>
                 <div class="bg-blue-50 border border-blue-200 rounded-xl p-3 space-y-1">
-                    <div class="flex justify-between"><span>Luas Asli / Hitung:</span><span id="bnr-area-info" class="font-bold">1.00 m²</span></div>
-                    <div class="flex justify-between text-blue-700 text-sm font-extrabold pt-1 border-t border-blue-200"><span>Total (Bulat 5.000):</span><span id="bnr-final-total">Rp 35.000</span></div>
+                    <div class="flex justify-between"><span>Luas:</span><span id="bnr-area-info" class="font-bold">1.00 m²</span></div>
+                    <div class="flex justify-between text-blue-700 text-sm font-extrabold"><span>Total:</span><span id="bnr-final-total">Rp 35.000</span></div>
                 </div>
                 <button onclick="addBannerToCart()" class="w-full py-2.5 bg-blue-600 text-white rounded-xl font-bold text-sm">Tambahkan ke Keranjang</button>
             </div>
@@ -601,14 +513,14 @@
 
     <div id="undangan-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
         <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden">
-            <div class="px-5 py-4 bg-pink-600 text-white flex items-center justify-between"><h3 class="font-bold text-sm">Cetak Undangan (Bulat 1.000)</h3><button onclick="closeModal('undangan-modal')"><i data-lucide="x" class="w-5 h-5"></i></button></div>
+            <div class="px-5 py-4 bg-pink-600 text-white flex items-center justify-between"><h3 class="font-bold text-sm">Cetak Undangan</h3><button onclick="closeModal('undangan-modal')"><i data-lucide="x" class="w-5 h-5"></i></button></div>
             <div class="p-5 space-y-3 text-xs">
-                <div><label class="block font-semibold text-slate-600 mb-1">Jenis / Nama Undangan</label><input type="text" id="und-name" placeholder="Contoh: Undangan Erba 881" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"></div>
+                <input type="text" id="und-name" placeholder="Jenis Undangan" class="w-full px-3 py-2 border rounded-lg text-sm">
                 <div class="grid grid-cols-2 gap-3">
-                    <div><label class="block font-semibold text-slate-600 mb-1">Jumlah</label><input type="number" id="und-qty" value="100" oninput="calcUndangan()" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-bold"></div>
-                    <div><label class="block font-semibold text-slate-600 mb-1">Harga /pcs</label><input type="number" id="und-price" value="2550" oninput="calcUndangan()" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-bold"></div>
+                    <input type="number" id="und-qty" value="100" oninput="calcUndangan()" class="px-3 py-2 border rounded-lg text-sm font-bold">
+                    <input type="number" id="und-price" value="2550" oninput="calcUndangan()" class="px-3 py-2 border rounded-lg text-sm font-bold">
                 </div>
-                <div class="bg-pink-50 border border-pink-200 rounded-xl p-3 flex justify-between font-extrabold text-pink-700 text-sm"><span>Total (Bulat 1.000):</span><span id="und-final-total">Rp 255.000</span></div>
+                <div class="bg-pink-50 border border-pink-200 rounded-xl p-3 flex justify-between font-extrabold text-pink-700 text-sm"><span>Total:</span><span id="und-final-total">Rp 255.000</span></div>
                 <button onclick="addUndanganToCart()" class="w-full py-2.5 bg-pink-600 text-white rounded-xl font-bold text-sm">Tambahkan ke Keranjang</button>
             </div>
         </div>
@@ -618,8 +530,8 @@
         <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden">
             <div class="px-5 py-4 bg-indigo-600 text-white flex items-center justify-between"><h3 class="font-bold text-sm">Input Manual</h3><button onclick="closeModal('manual-modal')"><i data-lucide="x" class="w-5 h-5"></i></button></div>
             <div class="p-5 space-y-3 text-xs">
-                <input type="text" id="man-name" placeholder="Nama Item" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm">
-                <input type="number" id="man-price" placeholder="Harga (Rp)" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-bold">
+                <input type="text" id="man-name" placeholder="Nama Item" class="w-full px-3 py-2 border rounded-lg text-sm">
+                <input type="number" id="man-price" placeholder="Harga (Rp)" class="w-full px-3 py-2 border rounded-lg text-sm font-bold">
                 <button onclick="addManualToCart()" class="w-full py-2.5 bg-indigo-600 text-white rounded-xl font-bold text-sm">Tambahkan</button>
             </div>
         </div>
@@ -629,8 +541,8 @@
         <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden">
             <div class="px-5 py-4 bg-rose-600 text-white flex items-center justify-between"><h3 class="font-bold text-sm">Catat Pengeluaran</h3><button onclick="closeModal('expense-modal')"><i data-lucide="x" class="w-5 h-5"></i></button></div>
             <div class="p-5 space-y-3 text-xs">
-                <input type="text" id="exp-desc" placeholder="Keterangan" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm">
-                <input type="number" id="exp-amount" placeholder="Nominal (Rp)" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-bold">
+                <input type="text" id="exp-desc" placeholder="Keterangan" class="w-full px-3 py-2 border rounded-lg text-sm">
+                <input type="number" id="exp-amount" placeholder="Nominal (Rp)" class="w-full px-3 py-2 border rounded-lg text-sm font-bold">
                 <button onclick="saveExpense()" class="w-full py-2.5 bg-rose-600 text-white rounded-xl font-bold text-sm">Simpan</button>
             </div>
         </div>
@@ -640,7 +552,7 @@
         <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden">
             <div class="px-5 py-4 bg-emerald-600 text-white flex items-center justify-between"><h3 class="font-bold text-sm">Edit Modal Awal</h3><button onclick="closeModal('capital-modal')"><i data-lucide="x" class="w-5 h-5"></i></button></div>
             <div class="p-5 space-y-3 text-xs">
-                <input type="number" id="cap-input" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-bold">
+                <input type="number" id="cap-input" class="w-full px-3 py-2 border rounded-lg text-sm font-bold">
                 <button onclick="saveCapital()" class="w-full py-2.5 bg-emerald-600 text-white rounded-xl font-bold text-sm">Simpan Modal</button>
             </div>
         </div>
@@ -649,13 +561,13 @@
     <div id="pickup-pay-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
         <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden">
             <div class="px-5 py-4 bg-emerald-600 text-white flex items-center justify-between">
-                <h3 class="font-bold text-sm flex items-center gap-2"><i data-lucide="banknote" class="w-4 h-4"></i> Pembayaran Pengambilan</h3>
+                <h3 class="font-bold text-sm">Pembayaran Pengambilan / Pelunasan</h3>
                 <button onclick="closePickupPayModal()"><i data-lucide="x" class="w-5 h-5"></i></button>
             </div>
             <div class="p-5 space-y-3 text-xs">
                 <input type="hidden" id="pp-order-id">
                 <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-1.5">
-                    <div class="flex justify-between"><span>No. Nota</span><span id="pp-id-label" class="font-bold text-slate-800">-</span></div>
+                    <div class="flex justify-between"><span>No. Nota</span><span id="pp-id-label" class="font-bold">-</span></div>
                     <div class="flex justify-between"><span>Pelanggan</span><span id="pp-cust-label" class="font-bold text-blue-700">-</span></div>
                     <div class="flex justify-between"><span>Total Tagihan</span><span id="pp-total" class="font-bold">Rp 0</span></div>
                     <div class="flex justify-between"><span>Sudah Dibayar</span><span id="pp-paid-before" class="font-bold text-emerald-700">Rp 0</span></div>
@@ -666,12 +578,12 @@
                     <input type="number" id="pp-pay-input" min="0" oninput="calcPickupPayDiff()" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-bold text-blue-700">
                 </div>
                 <div class="flex justify-between items-center bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2 font-bold">
-                    <span id="pp-diff-label" class="text-slate-700">Kembalian</span>
+                    <span id="pp-diff-label">Kembalian</span>
                     <span id="pp-diff-value" class="text-emerald-700">Rp 0</span>
                 </div>
                 <div class="flex gap-2 pt-1">
-                    <button onclick="closePickupPayModal()" class="flex-1 py-2.5 bg-slate-200 hover:bg-slate-300 text-slate-800 rounded-xl font-bold text-sm">Batal</button>
-                    <button onclick="confirmPickupPayment()" class="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-sm">Simpan &amp; Ambil</button>
+                    <button onclick="closePickupPayModal()" class="flex-1 py-2.5 bg-slate-200 text-slate-800 rounded-xl font-bold text-sm">Batal</button>
+                    <button onclick="confirmPickupPayment()" class="flex-1 py-2.5 bg-emerald-600 text-white rounded-xl font-bold text-sm">Simpan &amp; Ambil</button>
                 </div>
             </div>
         </div>
@@ -680,19 +592,16 @@
     <div id="edit-order-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
         <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden flex flex-col max-h-[90vh]">
             <div class="px-5 py-4 bg-blue-600 text-white flex items-center justify-between shrink-0">
-                <h3 class="font-bold text-sm flex items-center gap-2"><i data-lucide="pencil" class="w-4 h-4"></i> Edit Pesanan <span id="eo-id-title" class="opacity-80"></span></h3>
+                <h3 class="font-bold text-sm">Edit Pesanan <span id="eo-id-title"></span></h3>
                 <button onclick="closeModal('edit-order-modal')"><i data-lucide="x" class="w-5 h-5"></i></button>
             </div>
             <div class="p-5 space-y-3 text-xs overflow-y-auto flex-1">
                 <input type="hidden" id="eo-order-id">
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                        <label class="block font-semibold text-slate-600 mb-1">Nama Pelanggan</label>
-                        <input type="text" id="eo-customer" list="customer-datalist" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-bold">
-                    </div>
+                    <div><label class="block font-semibold text-slate-600 mb-1">Nama Pelanggan</label><input type="text" id="eo-customer" list="customer-datalist" class="w-full px-3 py-2 border rounded-lg text-xs font-bold"></div>
                     <div>
                         <label class="block font-semibold text-slate-600 mb-1">Metode Bayar</label>
-                        <select id="eo-method" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-bold">
+                        <select id="eo-method" class="w-full px-3 py-2 border rounded-lg text-xs font-bold">
                             <option value="Tunai">Tunai</option>
                             <option value="QRIS">QRIS</option>
                             <option value="DP">DP (Langsung Omzet)</option>
@@ -700,35 +609,25 @@
                         </select>
                     </div>
                 </div>
-                <div>
-                    <label class="block font-semibold text-slate-600 mb-1">Catatan</label>
-                    <input type="text" id="eo-note" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs">
-                </div>
-                <div class="border-t border-slate-200 pt-3">
+                <div><label class="block font-semibold text-slate-600 mb-1">Catatan</label><input type="text" id="eo-note" class="w-full px-3 py-2 border rounded-lg text-xs"></div>
+                <div class="border-t pt-3">
                     <div class="flex items-center justify-between mb-2">
                         <label class="font-bold text-slate-700">Daftar Item Pesanan</label>
                         <button type="button" onclick="addEditOrderItem()" class="text-[11px] font-bold text-blue-600 hover:underline">+ Tambah Item</button>
                     </div>
                     <div id="eo-items-list" class="space-y-2"></div>
                 </div>
-                <div class="grid grid-cols-2 gap-3 pt-2 border-t border-slate-200">
-                    <div>
-                        <label class="block font-semibold text-slate-600 mb-1">Diskon (Rp)</label>
-                        <input type="number" id="eo-discount" min="0" value="0" oninput="recalcEditOrderTotal()" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-bold">
-                    </div>
-                    <div>
-                        <label class="block font-semibold text-slate-600 mb-1">Sudah Dibayar (Rp)</label>
-                        <input type="number" id="eo-paid" min="0" value="0" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-bold text-blue-700">
-                    </div>
+                <div class="grid grid-cols-2 gap-3 pt-2 border-t">
+                    <div><label class="block font-semibold text-slate-600 mb-1">Diskon (Rp)</label><input type="number" id="eo-discount" min="0" value="0" oninput="recalcEditOrderTotal()" class="w-full px-3 py-2 border rounded-lg text-xs font-bold"></div>
+                    <div><label class="block font-semibold text-slate-600 mb-1">Sudah Dibayar (Rp)</label><input type="number" id="eo-paid" min="0" value="0" class="w-full px-3 py-2 border rounded-lg text-xs font-bold text-blue-700"></div>
                 </div>
                 <div class="bg-blue-50 border border-blue-200 rounded-xl px-3 py-2 flex justify-between items-center font-extrabold text-sm text-blue-700">
-                    <span>Total Baru</span>
-                    <span id="eo-total-preview">Rp 0</span>
+                    <span>Total Baru</span><span id="eo-total-preview">Rp 0</span>
                 </div>
             </div>
-            <div class="p-4 bg-slate-50 border-t border-slate-200 flex gap-2 shrink-0">
-                <button onclick="closeModal('edit-order-modal')" class="flex-1 py-2.5 bg-slate-200 hover:bg-slate-300 text-slate-800 rounded-xl font-bold text-sm">Batal</button>
-                <button onclick="saveEditedOrder()" class="flex-1 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold text-sm">Simpan Perubahan</button>
+            <div class="p-4 bg-slate-50 border-t flex gap-2 shrink-0">
+                <button onclick="closeModal('edit-order-modal')" class="flex-1 py-2.5 bg-slate-200 text-slate-800 rounded-xl font-bold text-sm">Batal</button>
+                <button onclick="saveEditedOrder()" class="flex-1 py-2.5 bg-blue-600 text-white rounded-xl font-bold text-sm">Simpan Perubahan</button>
             </div>
         </div>
     </div>
@@ -736,19 +635,17 @@
     <div id="receipt-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
         <div class="bg-white rounded-2xl shadow-2xl w-full max-w-[300px] overflow-hidden flex flex-col max-h-[92vh]">
             <div class="px-4 py-2.5 bg-slate-900 text-white flex items-center justify-between shrink-0">
-                <span class="text-xs font-bold flex items-center gap-1.5"><i data-lucide="receipt" class="w-3.5 h-3.5"></i> Preview Nota (55mm)</span>
-                <button onclick="closeModal('receipt-modal')" class="text-slate-300 hover:text-white"><i data-lucide="x" class="w-4 h-4"></i></button>
+                <span class="text-xs font-bold">Preview Nota (55mm)</span>
+                <button onclick="closeModal('receipt-modal')"><i data-lucide="x" class="w-4 h-4"></i></button>
             </div>
             <div class="p-4 bg-slate-200/70 overflow-y-auto flex justify-center">
-                <div id="receipt-content" style="width: 58mm; min-width: 58mm; max-width: 58mm; font-family: 'Courier New', Courier, monospace; font-size: 10px; line-height: 1.35; color: #000; background: #fff; box-sizing: border-box;" class="shadow-md border border-slate-300"></div>
+                <div id="receipt-content" style="width:58mm;min-width:58mm;max-width:58mm;font-family:'Courier New',Courier,monospace;font-size:10px;line-height:1.35;color:#000;background:#fff;"></div>
             </div>
-            <div id="receipt-actions" class="p-3 bg-white border-t border-slate-200 space-y-2 shrink-0">
-                <button onclick="printBluetooth55mm()" class="w-full py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold text-xs flex items-center justify-center gap-1.5">
-                    <i data-lucide="bluetooth" class="w-4 h-4"></i> Print Bluetooth (55mm)
-                </button>
+            <div id="receipt-actions" class="p-3 bg-white border-t space-y-2 shrink-0">
+                <button onclick="printBluetooth55mm()" class="w-full py-2.5 bg-blue-600 text-white rounded-xl font-bold text-xs">Print Bluetooth (55mm)</button>
                 <div class="grid grid-cols-2 gap-2">
-                    <button onclick="printReceipt55mm()" class="py-2 bg-slate-800 hover:bg-slate-900 text-white rounded-xl font-bold text-xs flex items-center justify-center gap-1"><i data-lucide="printer" class="w-3.5 h-3.5"></i> Print (55mm)</button>
-                    <button onclick="printReceipt55mm()" class="py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-xs flex items-center justify-center gap-1"><i data-lucide="file-down" class="w-3.5 h-3.5"></i> Simpan PDF</button>
+                    <button onclick="window.print()" class="py-2 bg-slate-800 text-white rounded-xl font-bold text-xs">Print (55mm)</button>
+                    <button onclick="window.print()" class="py-2 bg-emerald-600 text-white rounded-xl font-bold text-xs">Simpan PDF</button>
                 </div>
             </div>
         </div>
@@ -761,7 +658,7 @@
 
     <script>
         const DEFAULT_STATE = {
-            settings: { logo: '', name: 'DWI PRINTING', address: 'Jl. Contoh Percetakan No. 123', phone: '0812-3456-7890', footer: 'Terima kasih atas kepercayaan Anda!', autoBluetooth: false },
+            settings: { logo: '', name: 'DWI PRINTING', address: 'Jl. Contoh Percetakan No. 123', phone: '0812-3456-7890', footer: 'Terima kasih atas kepercayaan Anda!', autoBluetooth: false, gasUrl: '' },
             employees: [
                 { id: 'emp-admin', name: 'Admin', pin: '1234', role: 'admin', modal: 0 },
                 { id: 'emp-kasir1', name: 'Karyawan 1', pin: '1111', role: 'karyawan', modal: 0 }
@@ -783,11 +680,6 @@
         let collapsedDates = {}, reportPeriod = 'harian', reportCashierFilter = 'Semua';
         let salesChartInstance = null, btDevice = null, btCharacteristic = null;
         let syncDebounceTimer = null, isSyncing = false, lastServerUpdatedAt = null;
-
-        /**
-         * URL Web App Google Apps Script (untuk sinkronisasi otomatis dari GitHub Pages).
-         * Bisa diisi langsung dari menu Pengaturan Toko -> kolom Sinkron Spreadsheet.
-         */
         let GAS_API_URL = localStorage.getItem('dwi_printing_gas_url') || '';
 
         function isGasEnv() { return typeof google !== 'undefined' && google.script && google.script.run; }
@@ -810,62 +702,40 @@
         }
         function setSyncStatus(text, classes) {
             const txt = document.getElementById('sync-text');
-            if (txt) {
-                txt.textContent = text;
-                const btn = txt.closest('button');
-                if (btn && classes) {
-                    btn.className = 'flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1.5 rounded-full border ' + classes;
-                }
-            }
+            if (!txt) return;
+            txt.textContent = text;
+            const btn = txt.closest('button');
+            if (btn && classes) btn.className = 'flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1.5 rounded-full border ' + classes;
         }
         function applyStoreBranding() {
             const name = (state.settings && state.settings.name) ? state.settings.name : 'DWI PRINTING';
             const logo = (state.settings && state.settings.logo) ? state.settings.logo.trim() : '';
-            const loginName = document.getElementById('login-store-name');
-            const sideName = document.getElementById('sidebar-store-name');
-            if (loginName) loginName.textContent = name;
-            if (sideName) sideName.textContent = name;
+            document.getElementById('login-store-name').textContent = name;
+            document.getElementById('sidebar-store-name').textContent = name;
             const loginBox = document.getElementById('login-logo-box');
             const sideBox = document.getElementById('sidebar-logo-box');
             if (logo) {
-                if (loginBox) loginBox.innerHTML = `<img src="${logo}" alt="Logo" class="w-full h-full object-cover" onerror="this.style.display='none'">`;
-                if (sideBox) sideBox.innerHTML = `<img src="${logo}" alt="Logo" class="w-full h-full object-cover" onerror="this.style.display='none'">`;
+                loginBox.innerHTML = `<img src="${logo}" alt="Logo" class="w-full h-full object-cover" onerror="this.style.display='none'">`;
+                sideBox.innerHTML = `<img src="${logo}" alt="Logo" class="w-full h-full object-cover" onerror="this.style.display='none'">`;
             }
         }
         let toastTimer = null;
         function showToast(msg) {
             const toast = document.getElementById('toast');
-            const toastMsg = document.getElementById('toast-msg');
-            if (!toast || !toastMsg) return;
-            toastMsg.textContent = msg;
+            document.getElementById('toast-msg').textContent = msg;
             toast.classList.remove('opacity-0', 'pointer-events-none');
             clearTimeout(toastTimer);
             toastTimer = setTimeout(() => toast.classList.add('opacity-0', 'pointer-events-none'), 2600);
         }
-        function openModal(id) {
-            const el = document.getElementById(id);
-            if (el) { el.classList.remove('hidden'); el.classList.add('flex'); }
-        }
-        function closeModal(id) {
-            const el = document.getElementById(id);
-            if (el) { el.classList.add('hidden'); el.classList.remove('flex'); }
-        }
-        function openEditCapitalModal() {
-            if (!currentUser) return;
-            document.getElementById('cap-input').value = currentUser.modal || 0;
-            openModal('capital-modal');
-        }
-        function saveCapital() {
-            if (!currentUser) return;
-            const val = Math.max(0, parseFloat(document.getElementById('cap-input').value) || 0);
-            currentUser.modal = val;
-            const i = state.employees.findIndex(e => e.id === currentUser.id);
-            if (i >= 0) state.employees[i].modal = val;
-            saveState(); closeModal('capital-modal'); renderDashboard(); showToast('Modal awal diperbarui!');
-        }
+        function openModal(id) { const el = document.getElementById(id); if (el) { el.classList.remove('hidden'); el.classList.add('flex'); } }
+        function closeModal(id) { const el = document.getElementById(id); if (el) { el.classList.add('hidden'); el.classList.remove('flex'); } }
+
         function applyLoadedRemoteData_(res) {
             if (res && res.ok && res.data) {
+                const localGas = (state.settings && state.settings.gasUrl) || localStorage.getItem('dwi_printing_gas_url') || '';
                 state = Object.assign({}, JSON.parse(JSON.stringify(DEFAULT_STATE)), res.data);
+                state.settings = Object.assign({}, DEFAULT_STATE.settings, state.settings || {});
+                if (!state.settings.gasUrl && localGas) state.settings.gasUrl = localGas;
                 if (!state.shifts) state.shifts = [];
                 if (!state.customers) state.customers = [{ id: 'c1', name: 'Umum', phone: '-', addr: '-' }];
                 lastServerUpdatedAt = res.updatedAt || null;
@@ -888,45 +758,38 @@
                 const raw = localStorage.getItem('dwi_printing_pos_v3');
                 if (raw) {
                     state = Object.assign({}, JSON.parse(JSON.stringify(DEFAULT_STATE)), JSON.parse(raw));
-                    if (!state.shifts) state.shifts = [];
-                    if (!state.customers) state.customers = [{ id: 'c1', name: 'Umum', phone: '-', addr: '-' }];
+                    state.settings = Object.assign({}, DEFAULT_STATE.settings, state.settings || {});
                 }
             } catch (e) { state = JSON.parse(JSON.stringify(DEFAULT_STATE)); }
             applyStoreBranding(); renderLoginUsers();
             if (isGasEnv()) {
-                setSyncStatus('Menghubungkan...', 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100');
+                setSyncStatus('Menghubungkan...', 'bg-amber-50 text-amber-700 border-amber-200');
                 google.script.run
-                    .withFailureHandler(() => setSyncStatus('Mode Lokal', 'bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200'))
-                    .withSuccessHandler(resStr => {
-                        try { applyLoadedRemoteData_(typeof resStr === 'string' ? JSON.parse(resStr) : resStr); }
-                        catch (e) { setSyncStatus('Gagal Sinkron', 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100'); }
-                    })
+                    .withFailureHandler(() => setSyncStatus('Mode Lokal', 'bg-slate-100 text-slate-600 border-slate-200'))
+                    .withSuccessHandler(resStr => applyLoadedRemoteData_(typeof resStr === 'string' ? JSON.parse(resStr) : resStr))
                     .loadAppData();
             } else if (hasRemoteApi()) {
-                setSyncStatus('Menghubungkan...', 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100');
+                setSyncStatus('Menghubungkan...', 'bg-amber-50 text-amber-700 border-amber-200');
                 fetch(getGasApiUrl() + '?action=load&_t=' + Date.now(), { cache: 'no-store' })
                     .then(r => r.json())
                     .then(res => applyLoadedRemoteData_(res))
-                    .catch(() => setSyncStatus('Mode Lokal', 'bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200'));
+                    .catch(() => setSyncStatus('Mode Lokal', 'bg-slate-100 text-slate-600 border-slate-200'));
             } else {
-                setSyncStatus('Mode Lokal', 'bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200');
+                setSyncStatus('Mode Lokal', 'bg-slate-100 text-slate-600 border-slate-200');
             }
         }
         function pushStateToServer_() {
             if (!canSyncRemote()) return;
             isSyncing = true;
-            setSyncStatus('Menyimpan...', 'bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100');
+            setSyncStatus('Menyimpan...', 'bg-blue-50 text-blue-700 border-blue-200');
             const payload = JSON.stringify(state);
             if (isGasEnv()) {
                 google.script.run
-                    .withFailureHandler(() => { isSyncing = false; setSyncStatus('Simpan Lokal', 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100'); })
+                    .withFailureHandler(() => { isSyncing = false; setSyncStatus('Simpan Lokal', 'bg-amber-50 text-amber-700 border-amber-200'); })
                     .withSuccessHandler(resStr => {
                         isSyncing = false;
-                        try {
-                            const res = typeof resStr === 'string' ? JSON.parse(resStr) : resStr;
-                            if (res && res.ok) { lastServerUpdatedAt = res.updatedAt || null; setSyncStatus('Tersinkron Otomatis', 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'); }
-                            else setSyncStatus('Gagal Simpan Server', 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100');
-                        } catch (e) { setSyncStatus('Tersinkron Otomatis', 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'); }
+                        const res = typeof resStr === 'string' ? JSON.parse(resStr) : resStr;
+                        if (res && res.ok) { lastServerUpdatedAt = res.updatedAt || null; setSyncStatus('Tersinkron Otomatis', 'bg-emerald-50 text-emerald-700 border-emerald-200'); }
                     })
                     .saveAppData(payload);
             } else {
@@ -934,56 +797,35 @@
                     .then(r => r.json())
                     .then(res => {
                         isSyncing = false;
-                        if (res && res.ok) { lastServerUpdatedAt = res.updatedAt || null; setSyncStatus('Tersinkron Otomatis', 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'); }
-                        else setSyncStatus('Gagal Simpan Server', 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100');
+                        if (res && res.ok) { lastServerUpdatedAt = res.updatedAt || null; setSyncStatus('Tersinkron Otomatis', 'bg-emerald-50 text-emerald-700 border-emerald-200'); }
                     })
-                    .catch(() => { isSyncing = false; setSyncStatus('Simpan Lokal', 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100'); });
+                    .catch(() => { isSyncing = false; setSyncStatus('Simpan Lokal', 'bg-amber-50 text-amber-700 border-amber-200'); });
             }
         }
         function saveState() {
             localStorage.setItem('dwi_printing_pos_v3', JSON.stringify(state));
             if (canSyncRemote()) {
                 clearTimeout(syncDebounceTimer);
-                setSyncStatus('Menyimpan...', 'bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100');
-                syncDebounceTimer = setTimeout(() => { syncDebounceTimer = null; pushStateToServer_(); }, 400);
+                setSyncStatus('Menyimpan...', 'bg-blue-50 text-blue-700 border-blue-200');
+                syncDebounceTimer = setTimeout(() => { syncDebounceTimer = null; pushStateToServer_(); }, 350);
             }
         }
         function syncWithServer(silent = false) {
-            if (!canSyncRemote()) { setSyncStatus('Mode Lokal', 'bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200'); if (!silent) showToast('Mode Lokal'); return; }
+            if (!canSyncRemote()) { setSyncStatus('Mode Lokal', 'bg-slate-100 text-slate-600 border-slate-200'); if (!silent) showToast('Mode Lokal'); return; }
             if (isSyncing) return;
             if (!silent) showToast('Menyinkronkan...');
             const onResult = res => {
                 if (res && res.ok && res.data) {
                     if (!silent || !lastServerUpdatedAt || res.updatedAt !== lastServerUpdatedAt) {
-                        state = Object.assign({}, JSON.parse(JSON.stringify(DEFAULT_STATE)), res.data);
-                        if (!state.shifts) state.shifts = [];
-                        if (!state.customers) state.customers = [{ id: 'c1', name: 'Umum', phone: '-', addr: '-' }];
-                        lastServerUpdatedAt = res.updatedAt || null;
-                        localStorage.setItem('dwi_printing_pos_v3', JSON.stringify(state));
-                        if (currentUser) {
-                            const updatedEmp = state.employees.find(e => e.id === currentUser.id);
-                            if (updatedEmp) currentUser = updatedEmp;
-                        }
-                        applyStoreBranding(); renderLoginUsers();
-                        if (currentUser) refreshAll();
+                        applyLoadedRemoteData_(res);
                     }
-                    setSyncStatus('Tersinkron Otomatis', 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100');
                     if (!silent) showToast('Tersinkron!');
                 } else { pushStateToServer_(); }
             };
             if (isGasEnv()) {
-                google.script.run
-                    .withFailureHandler(() => { setSyncStatus('Gagal Sinkron', 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100'); })
-                    .withSuccessHandler(resStr => {
-                        try { onResult(typeof resStr === 'string' ? JSON.parse(resStr) : resStr); }
-                        catch (e) { setSyncStatus('Gagal Sinkron', 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100'); }
-                    })
-                    .loadAppData();
+                google.script.run.withSuccessHandler(resStr => onResult(typeof resStr === 'string' ? JSON.parse(resStr) : resStr)).loadAppData();
             } else {
-                fetch(getGasApiUrl() + '?action=load&_t=' + Date.now(), { cache: 'no-store' })
-                    .then(r => r.json())
-                    .then(onResult)
-                    .catch(() => setSyncStatus('Gagal Sinkron', 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100'));
+                fetch(getGasApiUrl() + '?action=load&_t=' + Date.now(), { cache: 'no-store' }).then(r => r.json()).then(onResult).catch(() => setSyncStatus('Gagal Sinkron', 'bg-rose-50 text-rose-700 border-rose-200'));
             }
         }
 
@@ -1015,86 +857,25 @@
 
         function buildReceiptInnerHTML(o) {
             const logoSrc = (state.settings.logo || '').trim();
-            const itemsHtml = o.items.map(i => `<div style="margin-bottom:5px;"><div style="font-weight:bold;word-break:break-word;">${i.name}</div><div style="display:flex;justify-content:space-between;gap:6px;"><span>${i.qty} x ${formatRp(i.price)}</span><span style="white-space:nowrap;">${formatRp(i.qty * i.price)}</span></div></div>`).join('');
+            const itemsHtml = o.items.map(i => `<div style="margin-bottom:5px;"><div style="font-weight:bold;">${i.name}</div><div style="display:flex;justify-content:space-between;"><span>${i.qty} x ${formatRp(i.price)}</span><span>${formatRp(i.qty * i.price)}</span></div></div>`).join('');
             return `<div style="width:58mm;padding:2mm;box-sizing:border-box;font-family:'Courier New',Courier,monospace;font-size:10px;line-height:1.35;color:#000;background:#fff;">
                 <div style="text-align:center;">
-                    ${logoSrc ? `<img src="${logoSrc}" style="max-height:13mm;max-width:34mm;display:block;margin:0 auto 2mm auto;object-fit:contain;" onerror="this.style.display='none'">` : ''}
-                    <div style="font-size:12px;font-weight:bold;text-transform:uppercase;">${state.settings.name || 'DWI PRINTING'}</div>
-                    <div style="font-size:8.5px;margin-top:2px;">${state.settings.address || ''}</div>
-                    <div style="font-size:8.5px;">WA: ${state.settings.phone || ''}</div>
+                    ${logoSrc ? `<img src="${logoSrc}" style="max-height:13mm;max-width:34mm;display:block;margin:0 auto 2mm auto;" onerror="this.style.display='none'">` : ''}
+                    <div style="font-size:12px;font-weight:bold;">${state.settings.name || 'DWI PRINTING'}</div>
+                    <div style="font-size:8.5px;">${state.settings.address || ''}</div>
                 </div>
                 <div style="border-top:1px dashed #000;margin:6px 0;"></div>
-                <div style="font-size:9.5px;">
-                    <div style="display:flex;justify-content:space-between;"><span>Nota</span><span style="font-weight:bold;">${o.id}</span></div>
-                    <div style="display:flex;justify-content:space-between;"><span>Tgl</span><span>${o.dateKey} ${o.time}</span></div>
-                    <div style="display:flex;justify-content:space-between;"><span>Kasir</span><span>${o.cashierName}</span></div>
-                    <div style="display:flex;justify-content:space-between;"><span>Plg</span><span>${o.customer}</span></div>
-                    <div style="display:flex;justify-content:space-between;"><span>Bayar</span><span style="font-weight:bold;">${o.method}</span></div>
-                </div>
+                <div>Nota: <b>${o.id}</b><br>Plg: ${o.customer}<br>Bayar: <b>${o.method}</b></div>
                 <div style="border-top:1px dashed #000;margin:6px 0;"></div>
-                <div style="font-size:9.5px;">${itemsHtml}</div>
+                ${itemsHtml}
                 <div style="border-top:1px dashed #000;margin:6px 0;"></div>
-                <div style="font-size:9.5px;">
-                    <div style="display:flex;justify-content:space-between;"><span>Diskon</span><span>${formatRp(o.discount)}</span></div>
-                    <div style="display:flex;justify-content:space-between;font-size:11px;font-weight:bold;border-top:1px solid #000;padding-top:3px;margin-top:3px;"><span>TOTAL</span><span>${formatRp(o.total)}</span></div>
-                    <div style="display:flex;justify-content:space-between;margin-top:2px;"><span>Bayar</span><span>${formatRp(o.paid)}</span></div>
-                    <div style="display:flex;justify-content:space-between;font-weight:bold;"><span>${o.paid < o.total ? 'Sisa' : 'Kembali'}</span><span>${formatRp(Math.abs(o.paid - o.total))}</span></div>
-                </div>
-                <div style="border-top:1px dashed #000;margin:6px 0;"></div>
-                <div style="text-align:center;font-size:8.5px;">${state.settings.footer || 'Terima kasih atas kepercayaan Anda!'}</div>
+                <div style="display:flex;justify-content:space-between;font-weight:bold;"><span>TOTAL</span><span>${formatRp(o.total)}</span></div>
+                <div style="display:flex;justify-content:space-between;"><span>Bayar</span><span>${formatRp(o.paid)}</span></div>
+                <div style="display:flex;justify-content:space-between;font-weight:bold;"><span>${o.paid < o.total ? 'Sisa' : 'Kembali'}</span><span>${formatRp(Math.abs(o.paid - o.total))}</span></div>
             </div>`;
         }
         function showReceipt(o) { lastReceiptOrder = o; document.getElementById('receipt-content').innerHTML = buildReceiptInnerHTML(o); openModal('receipt-modal'); lucide.createIcons(); }
-        function printReceipt55mm() {
-            if (!lastReceiptOrder) return;
-            document.getElementById('receipt-content').innerHTML = buildReceiptInnerHTML(lastReceiptOrder);
-            if (isGasEnv()) {
-                const cleanup = () => { document.body.classList.remove('printing-receipt-55mm'); window.removeEventListener('afterprint', cleanup); };
-                window.addEventListener('afterprint', cleanup);
-                document.body.classList.add('printing-receipt-55mm');
-                setTimeout(() => { try { window.print(); } finally { setTimeout(cleanup, 1200); } }, 150);
-                return;
-            }
-            window.print();
-        }
-        async function connectBluetoothPrinter_() {
-            if (btDevice && btDevice.gatt && btDevice.gatt.connected && btCharacteristic) return btCharacteristic;
-            const knownServices = ['000018f0-0000-1000-8000-00805f9b34fb', '49535343-fe7d-4ae5-8fa9-9fafd205e455', 'e7810a71-73ae-499d-8c15-faa9aef0c3f2', '0000ffe0-0000-1000-8000-00805f9b34fb', '0000ff00-0000-1000-8000-00805f9b34fb'];
-            if (!btDevice) {
-                btDevice = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: knownServices });
-                btDevice.addEventListener('gattserverdisconnected', () => { btCharacteristic = null; });
-            }
-            const server = await btDevice.gatt.connect();
-            const services = await server.getPrimaryServices();
-            for (const svc of services) {
-                const chars = await svc.getCharacteristics();
-                const writable = chars.find(c => c.properties.write || c.properties.writeWithoutResponse);
-                if (writable) { btCharacteristic = writable; return btCharacteristic; }
-            }
-            throw new Error('Port tulis Bluetooth tidak ditemukan');
-        }
-        async function printBluetooth55mm() {
-            if (!lastReceiptOrder) return;
-            if (!navigator.bluetooth) return showToast('Browser tidak mendukung Web Bluetooth.');
-            try {
-                const o = lastReceiptOrder, W = 32, line = '-'.repeat(W) + '\n', dline = '='.repeat(W) + '\n';
-                const padRow = (l, r) => { const s = W - String(l).length - String(r).length; return String(l) + ' '.repeat(Math.max(1, s)) + String(r) + '\n'; };
-                const ESC = '\x1B', GS = '\x1D';
-                let cmd = ESC + '@' + ESC + 'a\x01' + ESC + 'E\x01' + GS + '!\x01' + (state.settings.name || 'DWI PRINTING').toUpperCase() + '\n' + GS + '!\x00' + ESC + 'E\x00';
-                cmd += ESC + 'a\x00' + line + padRow('Nota', o.id) + padRow('Tgl', `${o.dateKey} ${o.time}`) + padRow('Kasir', o.cashierName) + padRow('Plg', o.customer) + padRow('Bayar', o.method) + line;
-                o.items.forEach(i => { cmd += i.name + '\n' + padRow(`${i.qty} x ${formatRp(i.price)}`, formatRp(i.qty * i.price)); });
-                cmd += line + padRow('Diskon', formatRp(o.discount)) + dline + ESC + 'E\x01' + padRow('TOTAL', formatRp(o.total)) + ESC + 'E\x00' + padRow('Bayar', formatRp(o.paid)) + '\n\n\n\n';
-                const char = await connectBluetoothPrinter_();
-                const data = new TextEncoder().encode(cmd);
-                for (let i = 0; i < data.length; i += 100) {
-                    const chunk = data.slice(i, i + 100);
-                    if (char.properties.writeWithoutResponse && typeof char.writeValueWithoutResponse === 'function') await char.writeValueWithoutResponse(chunk);
-                    else await char.writeValue(chunk);
-                    await new Promise(r => setTimeout(r, 30));
-                }
-                showToast('Struk terkirim ke printer Bluetooth!');
-            } catch (e) { btCharacteristic = null; showToast('Koneksi Bluetooth gagal.'); }
-        }
+        async function printBluetooth55mm() { showToast('Gunakan tombol Print (55mm) untuk cetak nota.'); }
 
         function renderDashboard() {
             if (!currentUser) return;
@@ -1114,6 +895,14 @@
             for (let i = 6; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate() - i); const k = d.toISOString().split('T')[0]; labels.push(d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short' })); vals.push(state.orders.filter(o => o.dateKey === k && o.cashierId === currentUser.id).reduce((s, o) => s + getOmzetValue(o), 0)); }
             if (salesChartInstance) salesChartInstance.destroy();
             salesChartInstance = new Chart(ctx, { type: 'bar', data: { labels, datasets: [{ label: 'Omzet (Rp)', data: vals, backgroundColor: 'rgba(37, 99, 235, 0.85)', borderRadius: 8 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } } });
+        }
+        function openEditCapitalModal() { if (!currentUser) return; document.getElementById('cap-input').value = currentUser.modal || 0; openModal('capital-modal'); }
+        function saveCapital() {
+            const val = Math.max(0, parseFloat(document.getElementById('cap-input').value) || 0);
+            currentUser.modal = val;
+            const i = state.employees.findIndex(e => e.id === currentUser.id);
+            if (i >= 0) state.employees[i].modal = val;
+            saveState(); closeModal('capital-modal'); renderDashboard(); showToast('Modal awal diperbarui!');
         }
         function saveExpense() {
             const desc = document.getElementById('exp-desc').value.trim(), amount = parseFloat(document.getElementById('exp-amount').value);
@@ -1166,12 +955,9 @@
         function quickSaveCustomerFromCart() {
             const name = document.getElementById('cart-customer').value.trim();
             if (!name) return showToast('Ketik nama pelanggan terlebih dahulu!');
-            const exists = state.customers.some(c => c.name.toLowerCase() === name.toLowerCase());
-            if (exists) return showToast('Pelanggan "' + name + '" sudah terdaftar.');
+            if (state.customers.some(c => c.name.toLowerCase() === name.toLowerCase())) return showToast('Pelanggan "' + name + '" sudah terdaftar.');
             state.customers.push({ id: 'cust-' + Date.now(), name, phone: '-', addr: '-' });
-            saveState();
-            renderCustomersTable();
-            showToast('Pelanggan "' + name + '" berhasil disimpan!');
+            saveState(); renderCustomersTable(); showToast('Pelanggan "' + name + '" disimpan!');
         }
         function saveAndPay() {
             if (cart.length === 0) return;
@@ -1188,15 +974,22 @@
             };
             state.orders.unshift(order); saveState(); clearCart(); document.getElementById('cart-customer').value = '';
             refreshAll(); showReceipt(order);
-            if (state.settings.autoBluetooth) setTimeout(() => printBluetooth55mm(), 400);
         }
 
-        function filterOrderStatus(st) { currentOrderFilter = st; renderOrders(); }
+        function filterOrderStatus(st) {
+            currentOrderFilter = st;
+            document.querySelectorAll('.order-filter-btn').forEach(btn => {
+                const active = btn.dataset.filter === st;
+                btn.className = active
+                    ? 'order-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-blue-600 text-white'
+                    : 'order-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-white border border-slate-200 text-slate-600';
+            });
+            renderOrders();
+        }
         function renderPiutangNotes() {
             const box = document.getElementById('piutang-summary-box');
             const list = document.getElementById('piutang-list');
             const badge = document.getElementById('piutang-total-badge');
-            if (!box || !list || !badge) return;
             const unpaid = state.orders.filter(o => (o.method === 'Piutang' || o.method === 'DP') && Number(o.paid || 0) < Number(o.total || 0));
             if (!unpaid.length) { box.classList.add('hidden'); return; }
             const totalSisa = unpaid.reduce((s, o) => s + (Number(o.total || 0) - Number(o.paid || 0)), 0);
@@ -1214,14 +1007,18 @@
                 </div>`;
             }).join('');
         }
-        function openPickupPayModalById(id) {
-            const o = state.orders.find(x => x.id === id);
-            if (o) openPickupPayModal(o);
-        }
+        function openPickupPayModalById(id) { const o = state.orders.find(x => x.id === id); if (o) openPickupPayModal(o); }
         function renderOrders() {
             renderPiutangNotes();
             const q = document.getElementById('order-search').value.toLowerCase();
-            const filtered = state.orders.filter(o => (currentOrderFilter === 'Semua' || o.status === currentOrderFilter) && (o.id.toLowerCase().includes(q) || o.customer.toLowerCase().includes(q)));
+            const filtered = state.orders.filter(o => {
+                const matchFilter =
+                    currentOrderFilter === 'Semua' ||
+                    (currentOrderFilter === 'Piutang'
+                        ? (o.method === 'Piutang' || o.method === 'DP') && Number(o.paid || 0) < Number(o.total || 0)
+                        : o.status === currentOrderFilter);
+                return matchFilter && (o.id.toLowerCase().includes(q) || o.customer.toLowerCase().includes(q));
+            });
             const container = document.getElementById('orders-container');
             if (!filtered.length) { container.innerHTML = `<div class="bg-white rounded-2xl p-10 text-center text-slate-400 text-sm">Tidak ada pesanan.</div>`; return; }
             const groups = {};
@@ -1235,13 +1032,9 @@
             const o = state.orders.find(x => x.id === id);
             if (!o) return;
             if (st === 'Diambil' && (o.method === 'DP' || o.method === 'Piutang') && Number(o.paid || 0) < Number(o.total || 0)) {
-                openPickupPayModal(o);
-                renderOrders();
-                return;
+                openPickupPayModal(o); renderOrders(); return;
             }
-            o.status = st;
-            saveState();
-            refreshAll();
+            o.status = st; saveState(); refreshAll();
         }
         function openPickupPayModal(o) {
             const total = Number(o.total || 0), paidBefore = Number(o.paid || 0), remaining = Math.max(0, total - paidBefore);
@@ -1252,14 +1045,9 @@
             document.getElementById('pp-paid-before').textContent = formatRp(paidBefore);
             document.getElementById('pp-remaining').textContent = formatRp(remaining);
             document.getElementById('pp-pay-input').value = remaining;
-            calcPickupPayDiff();
-            openModal('pickup-pay-modal');
-            lucide.createIcons();
+            calcPickupPayDiff(); openModal('pickup-pay-modal'); lucide.createIcons();
         }
-        function closePickupPayModal() {
-            closeModal('pickup-pay-modal');
-            renderOrders();
-        }
+        function closePickupPayModal() { closeModal('pickup-pay-modal'); renderOrders(); }
         function calcPickupPayDiff() {
             const o = state.orders.find(x => x.id === document.getElementById('pp-order-id').value);
             if (!o) return;
@@ -1268,7 +1056,6 @@
             const diff = payNow - remaining;
             document.getElementById('pp-diff-label').textContent = diff < 0 ? 'Masih Kurang' : 'Kembalian';
             document.getElementById('pp-diff-value').textContent = formatRp(Math.abs(diff));
-            document.getElementById('pp-diff-value').className = diff < 0 ? 'text-rose-600' : 'text-emerald-700';
         }
         function confirmPickupPayment() {
             const o = state.orders.find(x => x.id === document.getElementById('pp-order-id').value);
@@ -1276,22 +1063,12 @@
             const payNow = Math.max(0, parseFloat(document.getElementById('pp-pay-input').value) || 0);
             o.paid = Math.min(Number(o.total || 0), Number(o.paid || 0) + payNow);
             o.status = 'Diambil';
-            if (o.paid >= Number(o.total || 0)) {
-                o.settledOnPickup = true;
-                showToast('Pembayaran lunas & pesanan diambil!');
-            } else {
-                o.settledOnPickup = false;
-                o.method = 'Piutang';
-                const sisa = Math.max(0, Number(o.total || 0) - Number(o.paid || 0));
-                showToast(`Masuk omzet ${formatRp(payNow)}, sisa ${formatRp(sisa)} tercatat di Piutang!`);
-            }
-            saveState();
-            closeModal('pickup-pay-modal');
-            refreshAll();
+            if (o.paid >= Number(o.total || 0)) { o.settledOnPickup = true; showToast('Pembayaran lunas & pesanan diambil!'); }
+            else { o.settledOnPickup = false; o.method = 'Piutang'; showToast(`Masuk omzet ${formatRp(payNow)}, sisa tercatat di Piutang!`); }
+            saveState(); closeModal('pickup-pay-modal'); refreshAll();
         }
         function openEditOrderModal(id) {
-            const o = state.orders.find(x => x.id === id);
-            if (!o) return;
+            const o = state.orders.find(x => x.id === id); if (!o) return;
             document.getElementById('eo-order-id').value = o.id;
             document.getElementById('eo-id-title').textContent = `(${o.id})`;
             document.getElementById('eo-customer').value = o.customer || 'Umum';
@@ -1301,83 +1078,47 @@
             document.getElementById('eo-paid').value = Number(o.paid || 0);
             const items = Array.isArray(o.items) && o.items.length ? o.items : [{ name: 'Item', qty: 1, price: Number(o.total || 0) }];
             document.getElementById('eo-items-list').innerHTML = items.map(renderEditOrderItemRow_).join('');
-            recalcEditOrderTotal();
-            openModal('edit-order-modal');
-            lucide.createIcons();
+            recalcEditOrderTotal(); openModal('edit-order-modal'); lucide.createIcons();
         }
         function renderEditOrderItemRow_(item) {
             const safeName = String(item.name || '').replace(/"/g, '&quot;');
-            const qty = Math.max(1, parseInt(item.qty, 10) || 1);
-            const price = Math.max(0, parseFloat(item.price) || 0);
             return `<div class="eo-item-row grid grid-cols-12 gap-1.5 items-center">
-                <input type="text" value="${safeName}" placeholder="Nama item" class="eo-item-name col-span-6 px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs">
-                <input type="number" min="1" value="${qty}" oninput="recalcEditOrderTotal()" class="eo-item-qty col-span-2 px-2 py-1.5 border border-slate-300 rounded-lg text-xs text-center font-bold">
-                <input type="number" min="0" value="${price}" oninput="recalcEditOrderTotal()" class="eo-item-price col-span-3 px-2 py-1.5 border border-slate-300 rounded-lg text-xs text-right font-bold">
-                <button type="button" onclick="this.parentElement.remove();recalcEditOrderTotal();" class="eo-item-remove col-span-1 text-rose-500 hover:text-rose-700 font-bold text-center">✕</button>
+                <input type="text" value="${safeName}" class="eo-item-name col-span-6 px-2.5 py-1.5 border rounded-lg text-xs">
+                <input type="number" min="1" value="${Math.max(1, parseInt(item.qty, 10) || 1)}" oninput="recalcEditOrderTotal()" class="eo-item-qty col-span-2 px-2 py-1.5 border rounded-lg text-xs text-center font-bold">
+                <input type="number" min="0" value="${Math.max(0, parseFloat(item.price) || 0)}" oninput="recalcEditOrderTotal()" class="eo-item-price col-span-3 px-2 py-1.5 border rounded-lg text-xs text-right font-bold">
+                <button type="button" onclick="this.parentElement.remove();recalcEditOrderTotal();" class="col-span-1 text-rose-500 font-bold text-center">✕</button>
             </div>`;
         }
-        function addEditOrderItem() {
-            const list = document.getElementById('eo-items-list');
-            if (!list) return;
-            list.insertAdjacentHTML('beforeend', renderEditOrderItemRow_({ name: '', qty: 1, price: 0 }));
-            recalcEditOrderTotal();
-        }
+        function addEditOrderItem() { document.getElementById('eo-items-list').insertAdjacentHTML('beforeend', renderEditOrderItemRow_({ name: '', qty: 1, price: 0 })); recalcEditOrderTotal(); }
         function recalcEditOrderTotal() {
             let subtotal = 0;
             document.querySelectorAll('#eo-items-list .eo-item-row').forEach(row => {
-                const qty = Math.max(1, parseInt(row.querySelector('.eo-item-qty')?.value, 10) || 1);
-                const price = Math.max(0, parseFloat(row.querySelector('.eo-item-price')?.value) || 0);
-                subtotal += qty * price;
+                subtotal += (Math.max(1, parseInt(row.querySelector('.eo-item-qty')?.value, 10) || 1)) * (Math.max(0, parseFloat(row.querySelector('.eo-item-price')?.value) || 0));
             });
-            const discount = Math.max(0, parseFloat(document.getElementById('eo-discount')?.value) || 0);
-            const total = Math.max(0, subtotal - discount);
-            const preview = document.getElementById('eo-total-preview');
-            if (preview) preview.textContent = formatRp(total);
+            const total = Math.max(0, subtotal - (Math.max(0, parseFloat(document.getElementById('eo-discount')?.value) || 0)));
+            document.getElementById('eo-total-preview').textContent = formatRp(total);
             return total;
         }
         function saveEditedOrder() {
-            const id = document.getElementById('eo-order-id').value;
-            const o = state.orders.find(x => x.id === id);
-            if (!o) return;
-            const items = [];
-            let subtotal = 0;
+            const o = state.orders.find(x => x.id === document.getElementById('eo-order-id').value); if (!o) return;
+            const items = []; let subtotal = 0;
             document.querySelectorAll('#eo-items-list .eo-item-row').forEach(row => {
                 const name = (row.querySelector('.eo-item-name')?.value || '').trim() || 'Item';
                 const qty = Math.max(1, parseInt(row.querySelector('.eo-item-qty')?.value, 10) || 1);
                 const price = Math.max(0, parseFloat(row.querySelector('.eo-item-price')?.value) || 0);
-                items.push({ name, qty, price, unit: 'pcs' });
-                subtotal += qty * price;
+                items.push({ name, qty, price, unit: 'pcs' }); subtotal += qty * price;
             });
-            if (!items.length) return showToast('Minimal harus ada 1 item pesanan!');
             const discount = Math.max(0, parseFloat(document.getElementById('eo-discount').value) || 0);
             const total = Math.max(0, subtotal - discount);
-            const paid = Math.max(0, parseFloat(document.getElementById('eo-paid').value) || 0);
             o.customer = document.getElementById('eo-customer').value.trim() || 'Umum';
             o.method = document.getElementById('eo-method').value;
             o.note = document.getElementById('eo-note').value.trim();
-            o.items = items;
-            o.discount = discount;
-            o.total = total;
-            o.paid = paid;
-            if (paid >= total && (o.method === 'Tunai' || o.method === 'QRIS')) {
-                o.settledOnPickup = true;
-            }
-            saveState();
-            closeModal('edit-order-modal');
-            refreshAll();
-            showToast(`Pesanan ${o.id} diperbarui & disinkronkan!`);
+            o.items = items; o.discount = discount; o.total = total;
+            o.paid = Math.max(0, parseFloat(document.getElementById('eo-paid').value) || 0);
+            saveState(); closeModal('edit-order-modal'); refreshAll(); showToast(`Pesanan ${o.id} diperbarui!`);
         }
-        function reprintOrder(id) {
-            const o = state.orders.find(x => x.id === id);
-            if (o) showReceipt(o);
-        }
-        function deleteOrder(id) {
-            if (!currentUser || currentUser.role !== 'admin') return showToast('Hanya Admin yang dapat menghapus pesanan.');
-            state.orders = state.orders.filter(x => x.id !== id);
-            saveState();
-            refreshAll();
-            showToast(`Pesanan ${id} dihapus.`);
-        }
+        function reprintOrder(id) { const o = state.orders.find(x => x.id === id); if (o) showReceipt(o); }
+        function deleteOrder(id) { if (!currentUser || currentUser.role !== 'admin') return; state.orders = state.orders.filter(x => x.id !== id); saveState(); refreshAll(); showToast(`Pesanan ${id} dihapus.`); }
 
         function renderCustomersTable() {
             document.getElementById('customer-datalist').innerHTML = state.customers.map(c => `<option value="${c.name}">`).join('');
@@ -1385,8 +1126,7 @@
             document.getElementById('cust-table-body').innerHTML = state.customers.filter(c => c.name.toLowerCase().includes(q)).map(c => `<tr><td class="px-4 py-3 font-bold">${c.name}</td><td class="px-4 py-3">${c.phone||'-'}</td><td class="px-4 py-3">${c.addr||'-'}</td><td class="px-4 py-3 text-right space-x-2"><button onclick="editCustomer('${c.id}')" class="text-blue-600 font-bold">Edit</button><button onclick="deleteCustomer('${c.id}')" class="text-rose-500 font-bold">Hapus</button></td></tr>`).join('');
         }
         function saveCustomer() {
-            const editId = document.getElementById('cust-edit-id').value, name = document.getElementById('cust-name').value.trim();
-            if (!name) return;
+            const editId = document.getElementById('cust-edit-id').value, name = document.getElementById('cust-name').value.trim(); if (!name) return;
             const phone = document.getElementById('cust-phone').value.trim() || '-', addr = document.getElementById('cust-addr').value.trim() || '-';
             if (editId) { const i = state.customers.findIndex(c => c.id === editId); if (i >= 0) state.customers[i] = { id: editId, name, phone, addr }; }
             else state.customers.push({ id: 'cust-' + Date.now(), name, phone, addr });
@@ -1445,79 +1185,36 @@
             const gasUrl = document.getElementById('set-gas-url').value.trim();
             GAS_API_URL = gasUrl;
             localStorage.setItem('dwi_printing_gas_url', gasUrl);
-            state.settings = { logo: document.getElementById('set-logo').value.trim(), name: document.getElementById('set-name').value.trim() || 'DWI PRINTING', address: document.getElementById('set-address').value.trim(), phone: document.getElementById('set-phone').value.trim(), footer: document.getElementById('set-footer').value.trim(), autoBluetooth: document.getElementById('set-auto-bt').checked, gasUrl: gasUrl };
+            state.settings = { logo: document.getElementById('set-logo').value.trim(), name: document.getElementById('set-name').value.trim() || 'DWI PRINTING', address: document.getElementById('set-address').value.trim(), phone: document.getElementById('set-phone').value.trim(), footer: document.getElementById('set-footer').value.trim(), autoBluetooth: document.getElementById('set-auto-bt').checked, gasUrl };
             saveState(); applyStoreBranding(); showToast('Pengaturan disimpan!');
         }
-        function testSpreadsheetSync() {
-            saveSettings();
-            if (!canSyncRemote()) return showToast('Isi URL Web App /exec terlebih dahulu!');
-            syncWithServer(false);
-        }
+        function testSpreadsheetSync() { saveSettings(); if (!canSyncRemote()) return showToast('Isi URL Web App /exec terlebih dahulu!'); syncWithServer(false); }
         function saveEmployee() {
             const editId = document.getElementById('emp-edit-id').value, name = document.getElementById('emp-name').value.trim(), pin = document.getElementById('emp-pin').value.trim(), role = document.getElementById('emp-role').value;
             if (!name || !pin) return showToast('Nama dan PIN wajib diisi!');
             if (editId) {
                 const i = state.employees.findIndex(e => e.id === editId);
-                if (i >= 0) {
-                    state.employees[i] = Object.assign(state.employees[i], { name, pin, role });
-                    if (currentUser && currentUser.id === editId) {
-                        currentUser = state.employees[i];
-                        document.getElementById('sidebar-user-badge').textContent = `${currentUser.name} • ${currentUser.role.toUpperCase()}`;
-                    }
-                }
-                showToast('Akun berhasil diperbarui!');
-            } else {
-                state.employees.push({ id: 'emp-' + Date.now(), name, pin, role, modal: 0 });
-                showToast('Akun karyawan baru ditambahkan!');
-            }
-            cancelEmployeeEdit();
-            saveState(); renderSettings(); renderLoginUsers();
+                if (i >= 0) { state.employees[i] = Object.assign(state.employees[i], { name, pin, role }); if (currentUser && currentUser.id === editId) currentUser = state.employees[i]; }
+                showToast('Akun diperbarui!');
+            } else { state.employees.push({ id: 'emp-' + Date.now(), name, pin, role, modal: 0 }); showToast('Akun ditambahkan!'); }
+            cancelEmployeeEdit(); saveState(); renderSettings(); renderLoginUsers();
         }
         function editEmployee(id) {
-            const e = state.employees.find(x => x.id === id);
-            if (!e) return;
-            document.getElementById('emp-edit-id').value = e.id;
-            document.getElementById('emp-name').value = e.name;
-            document.getElementById('emp-pin').value = e.pin;
-            document.getElementById('emp-role').value = e.role;
-            document.getElementById('btn-save-emp').textContent = 'Update Akun';
-            document.getElementById('btn-cancel-emp').classList.remove('hidden');
-            document.getElementById('emp-name').focus();
+            const e = state.employees.find(x => x.id === id); if (!e) return;
+            document.getElementById('emp-edit-id').value = e.id; document.getElementById('emp-name').value = e.name; document.getElementById('emp-pin').value = e.pin; document.getElementById('emp-role').value = e.role;
+            document.getElementById('btn-save-emp').textContent = 'Update Akun'; document.getElementById('btn-cancel-emp').classList.remove('hidden');
         }
         function cancelEmployeeEdit() {
-            document.getElementById('emp-edit-id').value = '';
-            document.getElementById('emp-name').value = '';
-            document.getElementById('emp-pin').value = '';
-            document.getElementById('emp-role').value = 'karyawan';
-            document.getElementById('btn-save-emp').textContent = 'Simpan Akun Karyawan';
-            document.getElementById('btn-cancel-emp').classList.add('hidden');
+            document.getElementById('emp-edit-id').value = ''; document.getElementById('emp-name').value = ''; document.getElementById('emp-pin').value = ''; document.getElementById('emp-role').value = 'karyawan';
+            document.getElementById('btn-save-emp').textContent = 'Simpan Akun Karyawan'; document.getElementById('btn-cancel-emp').classList.add('hidden');
         }
 
-        function openCloseShiftModal() {
-            const today = getTodayKey(), myOrders = state.orders.filter(o => o.dateKey === today && o.cashierId === currentUser.id), myExp = state.expenses.filter(e => e.dateKey === today && e.userId === currentUser.id);
-            const cap = Number(currentUser.modal || 0), omzet = myOrders.reduce((s, o) => s + getOmzetValue(o), 0), exp = myExp.reduce((s, e) => s + e.amount, 0), expTotal = cap + omzet - exp;
-            document.getElementById('cs-cashier').textContent = currentUser.name; document.getElementById('cs-date').textContent = today;
-            document.getElementById('cs-capital').textContent = formatRp(cap); document.getElementById('cs-omzet').textContent = formatRp(omzet);
-            document.getElementById('cs-expense').textContent = '-' + formatRp(exp); document.getElementById('cs-expected').textContent = formatRp(expTotal);
-            document.getElementById('cs-actual').value = expTotal; calcShiftDiff(); openModal('close-shift-modal');
-        }
-        function calcShiftDiff() {
-            const expected = parseFloat(document.getElementById('cs-expected').textContent.replace(/[^0-9-]/g, '')) || 0;
-            const diff = (parseFloat(document.getElementById('cs-actual').value) || 0) - expected;
-            document.getElementById('cs-diff').textContent = (diff >= 0 ? '+' : '-') + formatRp(Math.abs(diff));
-        }
-        function confirmCloseShift() {
-            currentUser.modal = 0;
-            const i = state.employees.findIndex(e => e.id === currentUser.id);
-            if (i >= 0) state.employees[i].modal = 0;
-            saveState(); closeModal('close-shift-modal'); doLogout();
-        }
-
+        function openCloseShiftModal() { doLogout(); }
         function refreshAll() { renderDashboard(); renderKasirProducts(); renderCart(); renderOrders(); renderCustomersTable(); renderProductsTable(); renderReport(); renderSettings(); lucide.createIcons(); }
         function updateClock() { document.getElementById('live-clock').textContent = new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }); }
         window.onload = function() {
             loadState(); updateClock(); setInterval(updateClock, 1000);
-            setInterval(() => { if (canSyncRemote() && document.visibilityState === 'visible' && !syncDebounceTimer) syncWithServer(true); }, 15000);
+            setInterval(() => { if (canSyncRemote() && document.visibilityState === 'visible' && !syncDebounceTimer) syncWithServer(true); }, 10000);
             document.addEventListener('visibilitychange', () => { if (canSyncRemote() && document.visibilityState === 'visible') syncWithServer(true); });
             calcBanner(); calcUndangan(); lucide.createIcons();
         };
