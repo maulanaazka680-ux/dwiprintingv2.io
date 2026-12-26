@@ -843,21 +843,47 @@
 
         function buildReceiptInnerHTML(o) {
             const logoSrc = (state.settings.logo || '').trim();
-            const itemsHtml = o.items.map(i => `<div style="margin-bottom:5px;"><div style="font-weight:bold;">${i.name}</div><div style="display:flex;justify-content:space-between;"><span>${i.qty} x ${formatRp(i.price)}</span><span>${formatRp(i.qty * i.price)}</span></div></div>`).join('');
-            return `<div style="width:58mm;padding:2mm;box-sizing:border-box;font-family:'Courier New',Courier,monospace;font-size:10px;line-height:1.35;color:#000;background:#fff;">
+            const phone = (state.settings.phone || '').trim();
+            const footer = (state.settings.footer || 'Terima kasih atas kepercayaan Anda!').trim();
+            const itemsHtml = o.items.map(i => `
+                <div style="margin-bottom:5px;">
+                    <div style="font-weight:bold;">${i.name}</div>
+                    <div style="display:flex;justify-content:space-between;">
+                        <span>${i.qty} x ${formatRp(i.price)}</span>
+                        <span>${formatRp(i.qty * i.price)}</span>
+                    </div>
+                </div>`).join('');
+            const discHtml = Number(o.discount || 0) > 0
+                ? `<div style="display:flex;justify-content:space-between;"><span>Diskon</span><span>-${formatRp(o.discount)}</span></div>`
+                : '';
+            const noteHtml = (o.note || '').trim()
+                ? `<div style="border-top:1px dashed #000;margin:6px 0;padding-top:4px;font-size:9px;"><b>Catatan:</b> ${o.note}</div>`
+                : '';
+            return `<div style="width:58mm;padding:2mm 2.5mm;box-sizing:border-box;font-family:'Courier New',Courier,monospace;font-size:10px;line-height:1.35;color:#000;background:#fff;">
                 <div style="text-align:center;">
-                    ${logoSrc ? `<img src="${logoSrc}" style="max-height:13mm;max-width:34mm;display:block;margin:0 auto 2mm auto;" onerror="this.style.display='none'">` : ''}
+                    ${logoSrc ? `<img src="${logoSrc}" style="max-height:14mm;max-width:36mm;display:block;margin:0 auto 2mm auto;" onerror="this.style.display='none'">` : ''}
                     <div style="font-size:12px;font-weight:bold;">${state.settings.name || 'DWI PRINTING'}</div>
                     <div style="font-size:8.5px;">${state.settings.address || ''}</div>
+                    ${phone ? `<div style="font-size:8.5px;">Telp/WA: ${phone}</div>` : ''}
                 </div>
                 <div style="border-top:1px dashed #000;margin:6px 0;"></div>
-                <div>Nota: <b>${o.id}</b><br>Plg: ${o.customer}<br>Bayar: <b>${o.method}</b></div>
+                <div style="font-size:9.5px;">
+                    <div>Nota  : <b>${o.id}</b></div>
+                    <div>Tgl   : ${o.dateKey || ''} ${o.time || ''}</div>
+                    <div>Kasir : ${o.cashierName || '-'}</div>
+                    <div>Plg   : ${o.customer || 'Umum'}</div>
+                    <div>Bayar : <b>${o.method || 'Tunai'}</b></div>
+                </div>
                 <div style="border-top:1px dashed #000;margin:6px 0;"></div>
                 ${itemsHtml}
                 <div style="border-top:1px dashed #000;margin:6px 0;"></div>
-                <div style="display:flex;justify-content:space-between;font-weight:bold;"><span>TOTAL</span><span>${formatRp(o.total)}</span></div>
+                ${discHtml}
+                <div style="display:flex;justify-content:space-between;font-weight:bold;font-size:11px;"><span>TOTAL</span><span>${formatRp(o.total)}</span></div>
                 <div style="display:flex;justify-content:space-between;"><span>Bayar</span><span>${formatRp(o.paid)}</span></div>
-                <div style="display:flex;justify-content:space-between;font-weight:bold;"><span>${o.paid < o.total ? 'Sisa' : 'Kembali'}</span><span>${formatRp(Math.abs(o.paid - o.total))}</span></div>
+                <div style="display:flex;justify-content:space-between;font-weight:bold;"><span>${o.paid < o.total ? 'Sisa Tagihan' : 'Kembalian'}</span><span>${formatRp(Math.abs(o.paid - o.total))}</span></div>
+                ${noteHtml}
+                <div style="border-top:1px dashed #000;margin:6px 0 4px 0;"></div>
+                <div style="text-align:center;font-size:8.5px;">${footer}</div>
             </div>`;
         }
         function showReceipt(o) { lastReceiptOrder = o; document.getElementById('receipt-content').innerHTML = buildReceiptInnerHTML(o); openModal('receipt-modal'); lucide.createIcons(); }
