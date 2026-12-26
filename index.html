@@ -23,41 +23,26 @@
         @media print {
             @page { size: 58mm auto; margin: 0; }
             html, body {
-                width: 100% !important;
+                width: 58mm !important;
+                min-width: 58mm !important;
                 max-width: 58mm !important;
                 margin: 0 !important;
                 padding: 0 !important;
-                overflow-x: hidden !important;
+                overflow: visible !important;
                 background: #ffffff !important;
                 -webkit-print-color-adjust: exact !important;
                 print-color-adjust: exact !important;
             }
-            body * { visibility: hidden !important; }
-            #receipt-modal, #receipt-modal > div, #receipt-content, #receipt-content * { visibility: visible !important; }
-            #receipt-modal {
-                position: fixed !important;
-                left: 0 !important;
-                top: 0 !important;
-                width: 100% !important;
-                max-width: 58mm !important;
-                height: auto !important;
+            body > *:not(#print-frame-container) { display: none !important; }
+            #receipt-modal, #receipt-modal * { display: none !important; }
+            #print-frame-container {
                 display: block !important;
-                background: #ffffff !important;
-                padding: 0 !important;
-                margin: 0 !important;
-            }
-            #receipt-content {
-                width: 100% !important;
+                position: static !important;
+                width: 58mm !important;
                 max-width: 58mm !important;
-                min-width: 0 !important;
-                padding: 1mm !important;
                 margin: 0 !important;
-                font-size: 9.5px !important;
-                line-height: 1.3 !important;
-                color: #000000 !important;
-                background: #ffffff !important;
+                padding: 0 !important;
             }
-            #receipt-actions { display: none !important; }
         }
     </style>
 </head>
@@ -644,13 +629,14 @@
             <div id="receipt-actions" class="p-3 bg-white border-t space-y-2 shrink-0">
                 <button onclick="printBluetooth55mm()" class="w-full py-2.5 bg-blue-600 text-white rounded-xl font-bold text-xs">Print Bluetooth (55mm)</button>
                 <div class="grid grid-cols-2 gap-2">
-                    <button onclick="window.print()" class="py-2 bg-slate-800 text-white rounded-xl font-bold text-xs">Print (55mm)</button>
-                    <button onclick="window.print()" class="py-2 bg-emerald-600 text-white rounded-xl font-bold text-xs">Simpan PDF</button>
+                    <button onclick="printReceipt58mm()" class="py-2 bg-slate-800 text-white rounded-xl font-bold text-xs">Print (55mm)</button>
+                    <button onclick="printReceipt58mm()" class="py-2 bg-emerald-600 text-white rounded-xl font-bold text-xs">Simpan PDF</button>
                 </div>
             </div>
         </div>
     </div>
 
+    <div id="print-frame-container" class="hidden"></div>
     <div id="toast" class="fixed bottom-5 right-5 z-[60] bg-slate-900 text-white text-xs font-bold px-4 py-3 rounded-xl shadow-xl opacity-0 pointer-events-none transition-opacity duration-300 flex items-center gap-2">
         <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i>
         <span id="toast-msg">Berhasil!</span>
@@ -875,6 +861,23 @@
             </div>`;
         }
         function showReceipt(o) { lastReceiptOrder = o; document.getElementById('receipt-content').innerHTML = buildReceiptInnerHTML(o); openModal('receipt-modal'); lucide.createIcons(); }
+        function printReceipt58mm() {
+            const container = document.getElementById('print-frame-container');
+            const content = document.getElementById('receipt-content');
+            if (!container || !content) return window.print();
+            container.innerHTML = content.innerHTML;
+            container.classList.remove('hidden');
+            const cleanup = () => {
+                container.classList.add('hidden');
+                container.innerHTML = '';
+                window.removeEventListener('afterprint', cleanup);
+            };
+            window.addEventListener('afterprint', cleanup);
+            setTimeout(() => {
+                window.print();
+                setTimeout(cleanup, 1200);
+            }, 80);
+        }
         async function printBluetooth55mm() { showToast('Gunakan tombol Print (55mm) untuk cetak nota.'); }
 
         function renderDashboard() {
