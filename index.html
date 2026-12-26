@@ -830,7 +830,7 @@
                     .loadAppData();
             } else if (hasRemoteApi()) {
                 setSyncStatus('Menghubungkan...', 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100');
-                fetch(getGasApiUrl() + '?action=load')
+                fetch(getGasApiUrl() + '?action=load&_t=' + Date.now(), { cache: 'no-store' })
                     .then(r => r.json())
                     .then(res => applyLoadedRemoteData_(res))
                     .catch(() => setSyncStatus('Mode Lokal', 'bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200'));
@@ -906,7 +906,7 @@
                     })
                     .loadAppData();
             } else {
-                fetch(getGasApiUrl() + '?action=load')
+                fetch(getGasApiUrl() + '?action=load&_t=' + Date.now(), { cache: 'no-store' })
                     .then(r => r.json())
                     .then(onResult)
                     .catch(() => setSyncStatus('Gagal Sinkron', 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100'));
@@ -1128,9 +1128,6 @@
             saveState();
             refreshAll();
         }
-        function updateOrderStatus(id, st) { const o = state.orders.find(x => x.id === id); if (!o) return; o.status = st; if (st === 'Diambil' && (o.method === 'DP' || o.method === 'Piutang')) { o.paid = o.total; o.settledOnPickup = true; } saveState(); refreshAll(); }
-        function reprintOrder(id) { const o = state.orders.find(x => x.id === id); if (o) showReceipt(o); }
-        function deleteOrder(id) { state.orders = state.orders.filter(x => x.id !== id); saveState(); refreshAll(); }
 
         function renderCustomersTable() {
             document.getElementById('customer-datalist').innerHTML = state.customers.map(c => `<option value="${c.name}">`).join('');
@@ -1245,7 +1242,6 @@
             document.getElementById('btn-save-emp').textContent = 'Simpan Akun Karyawan';
             document.getElementById('btn-cancel-emp').classList.add('hidden');
         }
-        function editEmployee(id) { const e = state.employees.find(x => x.id === id); if (!e) return; document.getElementById('emp-edit-id').value = e.id; document.getElementById('emp-name').value = e.name; document.getElementById('emp-pin').value = e.pin; document.getElementById('emp-role').value = e.role; }
 
         function openCloseShiftModal() {
             const today = getTodayKey(), myOrders = state.orders.filter(o => o.dateKey === today && o.cashierId === currentUser.id), myExp = state.expenses.filter(e => e.dateKey === today && e.userId === currentUser.id);
@@ -1271,7 +1267,7 @@
         function updateClock() { document.getElementById('live-clock').textContent = new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }); }
         window.onload = function() {
             loadState(); updateClock(); setInterval(updateClock, 1000);
-            setInterval(() => { if (canSyncRemote() && document.visibilityState === 'visible' && !syncDebounceTimer) syncWithServer(true); }, 30000);
+            setInterval(() => { if (canSyncRemote() && document.visibilityState === 'visible' && !syncDebounceTimer) syncWithServer(true); }, 15000);
             document.addEventListener('visibilitychange', () => { if (canSyncRemote() && document.visibilityState === 'visible') syncWithServer(true); });
             calcBanner(); calcUndangan(); lucide.createIcons();
         };
