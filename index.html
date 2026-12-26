@@ -1317,7 +1317,66 @@
         }
 
         function openCloseShiftModal() { doLogout(); }
-        function refreshAll() { renderDashboard(); renderKasirProducts(); renderCart(); renderOrders(); renderCustomersTable(); renderProductsTable(); renderReport(); renderSettings(); lucide.createIcons(); }
+        function renderDashboard() {
+            if (!currentUser) return;
+            const today = getTodayKey();
+            const isAdmin = currentUser.role === 'admin';
+            const myOrdersToday = state.orders.filter(o => o.dateKey === today && (isAdmin || o.cashierId === currentUser.id));
+            const myExpsToday = state.expenses.filter(x => x.dateKey === today && (isAdmin || x.userId === currentUser.id));
+            const salesToday = myOrdersToday.reduce((s, o) => s + getOmzetValue(o), 0);
+            const expToday = myExpsToday.reduce((s, x) => s + Number(x.amount || 0), 0);
+            const procCount = state.orders.filter(o => o.status === 'Antri' || o.status === 'Diproses').length;
+
+            document.getElementById('dash-sales-today').textContent = formatRp(salesToday);
+            document.getElementById('dash-expense-today').textContent = formatRp(expToday);
+            document.getElementById('dash-orders-process').textContent = procCount;
+            document.getElementById('dash-initial-capital').textContent = formatRp(currentUser.modal || 0);
+            const badge = document.getElementById('badge-pesanan-proses');
+            if (badge) badge.textContent = procCount;
+
+            const recentEl = document.getElementById('dash-recent-trx');
+            if (recentEl) {
+                const recent = state.orders.slice(0, 8);
+                recentEl.innerHTML = recent.length
+                    ? recent.map(o => `<div class="flex items-center justify-between p-2.5 bg-slate-50 border border-slate-100 rounded-xl text-xs">
+                        <div class="min-w-0 pr-2"><p class="font-bold text-slate-800 truncate">${o.id} • ${o.customer}</p><p class="text-[10px] text-slate-500">${o.dateKey} ${o.time || ''} • ${o.method}</p></div>
+                        <span class="font-extrabold text-blue-600 shrink-0">${formatRp(o.total)}</span>
+                    </div>`).join('')
+                    : `<p class="text-xs text-slate-400 text-center py-6">Belum ada transaksi.</p>`;
+            }
+
+            const expEl = document.getElementById('dash-expense-list');
+            if (expEl) {
+                expEl.innerHTML = myExpsToday.length
+                    ? myExpsToday.map(x => `<div class="flex items-center justify-between p-2.5 bg-rose-50/50 border border-rose-100 rounded-xl text-xs">
+                        <div><p class="font-bold text-slate-800">${x.desc}</p><p class="text-[10px] text-slate-500">${x.userName || '-'}</p></div>
+                        <div class="flex items-center gap-2"><span class="font-extrabold text-rose-600">${formatRp(x.amount)}</span><button onclick="deleteExpense(${x.id})" class="text-rose-500 hover:text-rose-700 font-bold">✕</button></div>
+                    </div>`).join('')
+                    : `<p class="text-xs text-slate-400 text-center py-4">Belum ada pengeluaran hari ini.</p>`;
+            }
+
+            const canvas = document.getElementById('salesChart');
+            if (canvas && typeof Chart !== 'undefined') {
+                const labels = [], values = [];
+                for (let i = 6; i >= 0; i--) {
+                    const d = new Date(); d.setDate(d.getDate() - i);
+                    const dk = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+                    labels.push(d.toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric' }));
+                    values.push(state.orders.filter(o => o.dateKey === dk).reduce((s, o) => s + getOmzetValue(o), 0));
+                }
+                if (salesChartInstance) salesChartInstance.destroy();
+                salesChartInstance = new Chart(canvas.getContext('2d'), {
+                    type: 'bar',
+                    data: { labels, datasets: [{ label: 'Omzet (Rp)', data: values, backgroundColor: '#2563eb', borderRadius: 8 }] },
+                    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+                });
+            }
+        }
+        function refreshAll() {
+            const steps = [renderDashboard, renderKasirProducts, renderCart, renderOrders, renderCustomersTable, renderProductsTable, renderReport, renderSettings];
+            steps.forEach(fn => { try { fn(); } catch (e) { console.error(fn.name, e); } });
+            if (typeof lucide !== 'undefined') lucide.createIcons();
+        }
         function updateClock() { document.getElementById('live-clock').textContent = new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }); }
         window.onload = function() {
             loadState(); updateClock(); setInterval(updateClock, 1000);
