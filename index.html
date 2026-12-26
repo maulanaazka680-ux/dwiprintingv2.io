@@ -883,7 +883,7 @@
                 <div style="display:flex;justify-content:space-between;font-weight:bold;"><span>${o.paid < o.total ? 'Sisa Tagihan' : 'Kembalian'}</span><span>${formatRp(Math.abs(o.paid - o.total))}</span></div>
                 ${noteHtml}
                 <div style="border-top:1px dashed #000;margin:6px 0 4px 0;"></div>
-                <div style="text-align:center;font-size:8.5px;">${footer}</div>
+                <div style="text-align:center;font-size:8.5px;white-space:pre-line;">${footer}</div>
             </div>`;
         }
         function showReceipt(o) { lastReceiptOrder = o; document.getElementById('receipt-content').innerHTML = buildReceiptInnerHTML(o); openModal('receipt-modal'); lucide.createIcons(); }
@@ -904,26 +904,104 @@
                 setTimeout(cleanup, 1200);
             }, 80);
         }
-        async function printBluetooth55mm() { showToast('Gunakan tombol Print (55mm) untuk cetak nota.'); }
-
-        function renderDashboard() {
-            if (!currentUser) return;
-            const today = getTodayKey();
-            const myOrders = state.orders.filter(o => o.dateKey === today && o.cashierId === currentUser.id);
-            const myExp = state.expenses.filter(e => e.dateKey === today && e.userId === currentUser.id);
-            document.getElementById('dash-sales-today').textContent = formatRp(myOrders.reduce((s, o) => s + getOmzetValue(o), 0));
-            document.getElementById('dash-expense-today').textContent = formatRp(myExp.reduce((s, e) => s + e.amount, 0));
-            const proc = state.orders.filter(o => o.status === 'Antri' || o.status === 'Diproses').length;
-            document.getElementById('dash-orders-process').textContent = proc;
-            document.getElementById('badge-pesanan-proses').textContent = proc;
-            document.getElementById('dash-initial-capital').textContent = formatRp(currentUser.modal || 0);
-            document.getElementById('dash-recent-trx').innerHTML = state.orders.slice(0, 6).map(o => `<div class="flex items-center justify-between p-2.5 bg-slate-50 rounded-xl border border-slate-100"><div class="min-w-0"><p class="text-xs font-bold text-slate-800 truncate">${o.customer} <span class="text-slate-400 font-normal">(${o.id})</span></p><p class="text-[10px] text-slate-500">${o.method} • ${o.status}</p></div><span class="text-xs font-extrabold text-blue-600 shrink-0">${formatRp(o.total)}</span></div>`).join('') || `<p class="text-xs text-slate-400 text-center py-6">Belum ada transaksi.</p>`;
-            document.getElementById('dash-expense-list').innerHTML = myExp.map(e => `<div class="flex items-center justify-between px-3 py-2 bg-rose-50/60 border border-rose-100 rounded-xl text-xs gap-2"><span class="font-semibold truncate">${e.desc}</span><div class="flex items-center gap-3 shrink-0"><span class="font-bold text-rose-600">-${formatRp(e.amount)}</span><button onclick="deleteExpense(${e.id})" class="px-2 py-1 bg-white text-rose-600 border border-rose-200 rounded-lg text-[10px] font-bold">Hapus</button></div></div>`).join('') || `<p class="text-xs text-slate-400 italic">Belum ada pengeluaran hari ini.</p>`;
-            const ctx = document.getElementById('salesChart').getContext('2d');
-            const labels = [], vals = [];
-            for (let i = 6; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate() - i); const k = d.toISOString().split('T')[0]; labels.push(d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short' })); vals.push(state.orders.filter(o => o.dateKey === k && o.cashierId === currentUser.id).reduce((s, o) => s + getOmzetValue(o), 0)); }
-            if (salesChartInstance) salesChartInstance.destroy();
-            salesChartInstance = new Chart(ctx, { type: 'bar', data: { labels, datasets: [{ label: 'Omzet (Rp)', data: vals, backgroundColor: 'rgba(37, 99, 235, 0.85)', borderRadius: 8 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } } });
+        function buildEscPosText(o) {
+            const W = 32;
+            const line = '-'.repeat(W) + '\n';
+            const center = (str) => {
+                const s = String(str || '').trim().slice(0, W);
+                const pad = Math.max(0, Math.floor((W - s.length) / 2));
+                return ' '.repeat(pad) + s + '\n';
+            };
+            const lr = (left, right) => {
+                const l = String(left || '');
+                const r = String(right || '');
+                const space = Math.max(1, W - l.length - r.length);
+                return l + ' '.repeat(space) + r + '\n';
+            };
+            let t = '';
+            t += '\x1B\x40'; // Init printer
+            t += '\x1B\x61\x01'; // Center
+            t += (state.settings.name || 'DWI PRINTING').toUpperCase() + '\n';
+            if (state.settings.address) t += state.settings.address + '\n';
+            if (state.settings.phone) t += 'Telp/WA: ' + state.settings.phone + '\n';
+            t += '\x1B\x61\x00'; // Left
+            t += line;
+            t += `Nota  : ${o.id}\n`;
+            t += `Tgl   : ${o.dateKey || ''} ${o.time || ''}\n`;
+            t += `Kasir : ${o.cashierName || '-'}\n`;
+            t += `Plg   : ${o.customer || 'Umum'}\n`;
+            t += `Bayar : ${o.method || 'Tunai'}\n`;
+            t += line;
+            (o.items || []).forEach(i => {
+                t += String(i.name || 'Item').slice(0, W) + '\n';
+                t += lr(`${i.qty} x ${formatRp(i.price)}`, formatRp(i.qty * i.price));
+            });
+            t += line;
+            if (Number(o.discount || 0) > 0) {
+                t += lr('Diskon', '-' + formatRp(o.discount));
+            }
+            t += lr('TOTAL', formatRp(o.total));
+            t += lr('Bayar', formatRp(o.paid));
+            t += lr(o.paid < o.total ? 'Sisa Tagihan' : 'Kembalian', formatRp(Math.abs(o.paid - o.total)));
+            if ((o.note || '').trim()) {
+                t += line;
+                t += 'Catatan: ' + o.note.trim() + '\n';
+            }
+            t += line;
+            t += '\x1B\x61\x01'; // Center
+            const footer = (state.settings.footer || 'Terima kasih atas kepercayaan Anda!').trim();
+            t += footer + '\n\n\n\n';
+            t += '\x1B\x61\x00';
+            return t;
+        }
+        async function printBluetooth55mm() {
+            if (!lastReceiptOrder) return showToast('Tidak ada nota yang dipilih.');
+            if (!navigator.bluetooth) {
+                showToast('Browser tidak mendukung Web Bluetooth. Gunakan Chrome/Edge.');
+                return;
+            }
+            try {
+                if (!btCharacteristic || !btDevice || !btDevice.gatt.connected) {
+                    showToast('Pilih printer Bluetooth...');
+                    btDevice = await navigator.bluetooth.requestDevice({
+                        acceptAllDevices: true,
+                        optionalServices: [
+                            '000018f0-0000-1000-8000-00805f9b34fb',
+                            '0000ff00-0000-1000-8000-00805f9b34fb',
+                            '49535343-fe7d-4ae5-8fa9-9fafd205e455',
+                            'e7810a71-73ae-499d-8c15-faa9aef0c3f2'
+                        ]
+                    });
+                    const server = await btDevice.gatt.connect();
+                    const services = await server.getPrimaryServices();
+                    btCharacteristic = null;
+                    for (const svc of services) {
+                        const chars = await svc.getCharacteristics();
+                        const writable = chars.find(c => c.properties.write || c.properties.writeWithoutResponse);
+                        if (writable) { btCharacteristic = writable; break; }
+                    }
+                    if (!btCharacteristic) {
+                        showToast('Karakteristik tulis printer tidak ditemukan.');
+                        return;
+                    }
+                }
+                const encoder = new TextEncoder();
+                const data = encoder.encode(buildEscPosText(lastReceiptOrder));
+                const chunkSize = 100;
+                for (let i = 0; i < data.length; i += chunkSize) {
+                    const chunk = data.slice(i, i + chunkSize);
+                    if (btCharacteristic.properties.writeWithoutResponse) {
+                        await btCharacteristic.writeValueWithoutResponse(chunk);
+                    } else {
+                        await btCharacteristic.writeValue(chunk);
+                    }
+                    await new Promise(r => setTimeout(r, 30));
+                }
+                showToast('Nota berhasil dicetak ke Bluetooth!');
+            } catch (err) {
+                console.error('Bluetooth print error:', err);
+                showToast('Gagal cetak Bluetooth: ' + (err.message || 'Dibatalkan'));
+            }
         }
         function openEditCapitalModal() { if (!currentUser) return; document.getElementById('cap-input').value = currentUser.modal || 0; openModal('capital-modal'); }
         function saveCapital() {
