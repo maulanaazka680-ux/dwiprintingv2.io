@@ -394,6 +394,13 @@
                         <button onclick="filterOrderStatus('Diambil')" class="order-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-white border border-slate-200 text-slate-600">Diambil</button>
                     </div>
                 </div>
+                <div id="piutang-summary-box" class="hidden mb-4 bg-rose-50 border border-rose-200 rounded-2xl p-4 space-y-2">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-xs font-extrabold text-rose-700 flex items-center gap-1.5"><i data-lucide="alert-circle" class="w-4 h-4"></i> Catatan Khusus Piutang (Belum Lunas)</h3>
+                        <span id="piutang-total-badge" class="text-xs font-extrabold text-white bg-rose-600 px-2.5 py-1 rounded-full">Rp 0</span>
+                    </div>
+                    <div id="piutang-list" class="space-y-2"></div>
+                </div>
                 <div id="orders-container" class="space-y-4"></div>
             </section>
 
@@ -797,8 +804,8 @@
         }
         function getOmzetValue(o) {
             if (!o) return 0;
-            if (o.method === 'Tunai' || o.method === 'QRIS' || o.status === 'Diambil' || o.settledOnPickup) return Number(o.total || 0);
-            if (o.method === 'DP') return Math.min(Number(o.paid || 0), Number(o.total || 0));
+            if (o.method === 'Tunai' || o.method === 'QRIS' || o.settledOnPickup) return Number(o.total || 0);
+            if (o.method === 'DP' || o.method === 'Piutang') return Math.min(Number(o.paid || 0), Number(o.total || 0));
             return 0;
         }
         function setSyncStatus(text, classes) {
@@ -1185,7 +1192,34 @@
         }
 
         function filterOrderStatus(st) { currentOrderFilter = st; renderOrders(); }
+        function renderPiutangNotes() {
+            const box = document.getElementById('piutang-summary-box');
+            const list = document.getElementById('piutang-list');
+            const badge = document.getElementById('piutang-total-badge');
+            if (!box || !list || !badge) return;
+            const unpaid = state.orders.filter(o => (o.method === 'Piutang' || o.method === 'DP') && Number(o.paid || 0) < Number(o.total || 0));
+            if (!unpaid.length) { box.classList.add('hidden'); return; }
+            const totalSisa = unpaid.reduce((s, o) => s + (Number(o.total || 0) - Number(o.paid || 0)), 0);
+            box.classList.remove('hidden');
+            badge.textContent = 'Total Sisa: ' + formatRp(totalSisa);
+            list.innerHTML = unpaid.map(o => {
+                const sisa = Math.max(0, Number(o.total || 0) - Number(o.paid || 0));
+                return `<div class="bg-white border border-rose-200 rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div>
+                        <span class="font-extrabold text-slate-800">${o.id}</span> • <span class="font-bold text-blue-700">${o.customer}</span>
+                        <span class="ml-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-100 text-rose-700">${o.method} • ${o.status}</span>
+                        <p class="text-[11px] text-slate-500">Total ${formatRp(o.total)} • Dibayar ${formatRp(o.paid)} • <b class="text-rose-600">Sisa ${formatRp(sisa)}</b></p>
+                    </div>
+                    <button onclick="openPickupPayModalById('${o.id}')" class="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-[11px] font-bold">Pelunasan</button>
+                </div>`;
+            }).join('');
+        }
+        function openPickupPayModalById(id) {
+            const o = state.orders.find(x => x.id === id);
+            if (o) openPickupPayModal(o);
+        }
         function renderOrders() {
+            renderPiutangNotes();
             const q = document.getElementById('order-search').value.toLowerCase();
             const filtered = state.orders.filter(o => (currentOrderFilter === 'Semua' || o.status === currentOrderFilter) && (o.id.toLowerCase().includes(q) || o.customer.toLowerCase().includes(q)));
             const container = document.getElementById('orders-container');
@@ -1242,71 +1276,107 @@
             const payNow = Math.max(0, parseFloat(document.getElementById('pp-pay-input').value) || 0);
             o.paid = Math.min(Number(o.total || 0), Number(o.paid || 0) + payNow);
             o.status = 'Diambil';
-            if (o.paid >= o.total) o.settledOnPickup = true;
+            if (o.paid >= Number(o.total || 0)) {
+                o.settledOnPickup = true;
+                showToast('Pembayaran lunas & pesanan diambil!');
+            } else {
+                o.settledOnPickup = false;
+                o.method = 'Piutang';
+                const sisa = Math.max(0, Number(o.total || 0) - Number(o.paid || 0));
+                showToast(`Masuk omzet ${formatRp(payNow)}, sisa ${formatRp(sisa)} tercatat di Piutang!`);
+            }
             saveState();
             closeModal('pickup-pay-modal');
             refreshAll();
-            showToast('Pembayaran dicatat & pesanan diambil!');
         }
-        let editingOrderItems = [];
         function openEditOrderModal(id) {
             const o = state.orders.find(x => x.id === id);
             if (!o) return;
             document.getElementById('eo-order-id').value = o.id;
             document.getElementById('eo-id-title').textContent = `(${o.id})`;
-            document.getElementById('eo-customer').value = o.customer || '';
+            document.getElementById('eo-customer').value = o.customer || 'Umum';
             document.getElementById('eo-method').value = o.method || 'Tunai';
             document.getElementById('eo-note').value = o.note || '';
             document.getElementById('eo-discount').value = Number(o.discount || 0);
             document.getElementById('eo-paid').value = Number(o.paid || 0);
-            editingOrderItems = JSON.parse(JSON.stringify(o.items || []));
-            renderEditOrderItems();
+            const items = Array.isArray(o.items) && o.items.length ? o.items : [{ name: 'Item', qty: 1, price: Number(o.total || 0) }];
+            document.getElementById('eo-items-list').innerHTML = items.map(renderEditOrderItemRow_).join('');
+            recalcEditOrderTotal();
             openModal('edit-order-modal');
             lucide.createIcons();
         }
-        function renderEditOrderItems() {
-            const list = document.getElementById('eo-items-list');
-            list.innerHTML = editingOrderItems.map((it, idx) => `<div class="grid grid-cols-12 gap-1.5 items-center bg-slate-50 border border-slate-200 rounded-lg p-2">
-                <input type="text" value="${(it.name || '').replace(/"/g, '&quot;')}" onchange="editingOrderItems[${idx}].name=this.value" placeholder="Nama item" class="col-span-5 px-2 py-1 border border-slate-300 rounded text-xs">
-                <input type="number" min="1" value="${it.qty || 1}" oninput="editingOrderItems[${idx}].qty=Math.max(1,parseInt(this.value)||1);recalcEditOrderTotal()" class="col-span-2 px-1.5 py-1 border border-slate-300 rounded text-xs text-center font-bold">
-                <input type="number" min="0" value="${it.price || 0}" oninput="editingOrderItems[${idx}].price=Math.max(0,parseFloat(this.value)||0);recalcEditOrderTotal()" class="col-span-4 px-2 py-1 border border-slate-300 rounded text-xs text-right font-bold">
-                <button type="button" onclick="editingOrderItems.splice(${idx},1);renderEditOrderItems()" class="col-span-1 text-rose-500 hover:text-rose-700 font-bold text-center">✕</button>
-            </div>`).join('') || `<p class="text-slate-400 italic text-center py-2">Belum ada item.</p>`;
-            recalcEditOrderTotal();
+        function renderEditOrderItemRow_(item) {
+            const safeName = String(item.name || '').replace(/"/g, '&quot;');
+            const qty = Math.max(1, parseInt(item.qty, 10) || 1);
+            const price = Math.max(0, parseFloat(item.price) || 0);
+            return `<div class="eo-item-row grid grid-cols-12 gap-1.5 items-center">
+                <input type="text" value="${safeName}" placeholder="Nama item" class="eo-item-name col-span-6 px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs">
+                <input type="number" min="1" value="${qty}" oninput="recalcEditOrderTotal()" class="eo-item-qty col-span-2 px-2 py-1.5 border border-slate-300 rounded-lg text-xs text-center font-bold">
+                <input type="number" min="0" value="${price}" oninput="recalcEditOrderTotal()" class="eo-item-price col-span-3 px-2 py-1.5 border border-slate-300 rounded-lg text-xs text-right font-bold">
+                <button type="button" onclick="this.parentElement.remove();recalcEditOrderTotal();" class="eo-item-remove col-span-1 text-rose-500 hover:text-rose-700 font-bold text-center">✕</button>
+            </div>`;
         }
         function addEditOrderItem() {
-            editingOrderItems.push({ id: 'edit-' + Date.now(), name: 'Item Baru', price: 0, qty: 1, unit: 'pcs', isCustom: true });
-            renderEditOrderItems();
+            const list = document.getElementById('eo-items-list');
+            if (!list) return;
+            list.insertAdjacentHTML('beforeend', renderEditOrderItemRow_({ name: '', qty: 1, price: 0 }));
+            recalcEditOrderTotal();
         }
         function recalcEditOrderTotal() {
-            const sub = editingOrderItems.reduce((s, it) => s + (Number(it.qty || 0) * Number(it.price || 0)), 0);
-            const disc = Math.max(0, parseFloat(document.getElementById('eo-discount').value) || 0);
-            document.getElementById('eo-total-preview').textContent = formatRp(Math.max(0, sub - disc));
+            let subtotal = 0;
+            document.querySelectorAll('#eo-items-list .eo-item-row').forEach(row => {
+                const qty = Math.max(1, parseInt(row.querySelector('.eo-item-qty')?.value, 10) || 1);
+                const price = Math.max(0, parseFloat(row.querySelector('.eo-item-price')?.value) || 0);
+                subtotal += qty * price;
+            });
+            const discount = Math.max(0, parseFloat(document.getElementById('eo-discount')?.value) || 0);
+            const total = Math.max(0, subtotal - discount);
+            const preview = document.getElementById('eo-total-preview');
+            if (preview) preview.textContent = formatRp(total);
+            return total;
         }
         function saveEditedOrder() {
-            const o = state.orders.find(x => x.id === document.getElementById('eo-order-id').value);
+            const id = document.getElementById('eo-order-id').value;
+            const o = state.orders.find(x => x.id === id);
             if (!o) return;
-            if (!editingOrderItems.length) return showToast('Pesanan minimal harus memiliki 1 item!');
-            const sub = editingOrderItems.reduce((s, it) => s + (Number(it.qty || 0) * Number(it.price || 0)), 0);
-            const disc = Math.max(0, parseFloat(document.getElementById('eo-discount').value) || 0);
+            const items = [];
+            let subtotal = 0;
+            document.querySelectorAll('#eo-items-list .eo-item-row').forEach(row => {
+                const name = (row.querySelector('.eo-item-name')?.value || '').trim() || 'Item';
+                const qty = Math.max(1, parseInt(row.querySelector('.eo-item-qty')?.value, 10) || 1);
+                const price = Math.max(0, parseFloat(row.querySelector('.eo-item-price')?.value) || 0);
+                items.push({ name, qty, price, unit: 'pcs' });
+                subtotal += qty * price;
+            });
+            if (!items.length) return showToast('Minimal harus ada 1 item pesanan!');
+            const discount = Math.max(0, parseFloat(document.getElementById('eo-discount').value) || 0);
+            const total = Math.max(0, subtotal - discount);
+            const paid = Math.max(0, parseFloat(document.getElementById('eo-paid').value) || 0);
             o.customer = document.getElementById('eo-customer').value.trim() || 'Umum';
             o.method = document.getElementById('eo-method').value;
             o.note = document.getElementById('eo-note').value.trim();
-            o.discount = disc;
-            o.items = JSON.parse(JSON.stringify(editingOrderItems));
-            o.total = Math.max(0, sub - disc);
-            o.paid = Math.max(0, parseFloat(document.getElementById('eo-paid').value) || 0);
+            o.items = items;
+            o.discount = discount;
+            o.total = total;
+            o.paid = paid;
+            if (paid >= total && (o.method === 'Tunai' || o.method === 'QRIS')) {
+                o.settledOnPickup = true;
+            }
             saveState();
             closeModal('edit-order-modal');
             refreshAll();
-            showToast('Pesanan berhasil diperbarui!');
+            showToast(`Pesanan ${o.id} diperbarui & disinkronkan!`);
         }
-        function reprintOrder(id) { const o = state.orders.find(x => x.id === id); if (o) showReceipt(o); }
+        function reprintOrder(id) {
+            const o = state.orders.find(x => x.id === id);
+            if (o) showReceipt(o);
+        }
         function deleteOrder(id) {
-            if (!currentUser || currentUser.role !== 'admin') return showToast('Hanya Admin yang dapat menghapus pesanan!');
+            if (!currentUser || currentUser.role !== 'admin') return showToast('Hanya Admin yang dapat menghapus pesanan.');
             state.orders = state.orders.filter(x => x.id !== id);
             saveState();
             refreshAll();
+            showToast(`Pesanan ${id} dihapus.`);
         }
 
         function renderCustomersTable() {
