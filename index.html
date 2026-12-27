@@ -14,6 +14,8 @@
     <script src="https://unpkg.com/lucide@latest"></script>
     <!-- Chart.js untuk Grafik Penjualan -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- html2canvas untuk Download Nota Format JPG -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <style>
         body { font-family: 'Inter', sans-serif; }
         ::-webkit-scrollbar { width: 6px; height: 6px; }
@@ -430,16 +432,7 @@
                     <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm"><p class="text-[11px] font-bold text-slate-500 uppercase">Total Bersih</p><p id="rep-net" class="text-xl font-extrabold text-slate-900 mt-1">Rp 0</p></div>
                 </div>
 
-                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-                    <div class="overflow-x-auto">
-                        <table class="w-full text-left text-xs">
-                            <thead class="bg-slate-50 text-slate-500 uppercase font-bold">
-                                <tr><th class="px-4 py-3">No. Nota</th><th class="px-4 py-3">Tanggal</th><th class="px-4 py-3">Pelanggan</th><th class="px-4 py-3">Kasir &amp; Pelunasan</th><th class="px-4 py-3">Metode</th><th class="px-4 py-3">Total / Masuk Omzet</th><th class="px-4 py-3 text-right">Aksi</th></tr>
-                            </thead>
-                            <tbody id="rep-table-body" class="divide-y divide-slate-100"></tbody>
-                        </table>
-                    </div>
-                </div>
+                <div id="rep-grouped-container" class="space-y-4"></div>
             </section>
 
             <!-- TAB 7: PENGATURAN TOKO -->
@@ -688,6 +681,9 @@
                 <button onclick="printReceipt58mm()" class="flex-1 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold text-xs flex items-center justify-center gap-1.5">
                     <i data-lucide="printer" class="w-4 h-4"></i> Print 58mm
                 </button>
+                <button onclick="downloadReceiptJPG()" class="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-xs flex items-center justify-center gap-1.5">
+                    <i data-lucide="download" class="w-4 h-4"></i> Download JPG
+                </button>
                 <button onclick="printBluetooth55mm()" class="flex-1 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold text-xs flex items-center justify-center gap-1.5">
                     <i data-lucide="bluetooth" class="w-4 h-4"></i> Bluetooth
                 </button>
@@ -875,7 +871,7 @@
 
         let state = JSON.parse(JSON.stringify(DEFAULT_STATE));
         let currentUser = null, cart = [], lastReceiptOrder = null, currentOrderFilter = 'Semua';
-        let collapsedDates = {}, reportPeriod = 'harian', reportCashierFilter = 'Semua';
+        let collapsedDates = {}, collapsedReportDates = {}, reportPeriod = 'harian', reportCashierFilter = 'Semua';
         let salesChartInstance = null, btDevice = null, btCharacteristic = null;
         let syncDebounceTimer = null, isSyncing = false;
         window.lastServerUpdatedAt = null;
@@ -1194,6 +1190,22 @@
             window.addEventListener('afterprint', cleanup);
             setTimeout(() => { window.print(); setTimeout(cleanup, 1200); }, 80);
         }
+        async function downloadReceiptJPG() {
+            const target = document.getElementById('receipt-content');
+            if (!target || !lastReceiptOrder) return showToast('Tidak ada nota yang dipilih.');
+            if (typeof html2canvas === 'undefined') return showToast('Library gambar belum siap, coba lagi.');
+            try {
+                showToast('Membuat gambar nota JPG...');
+                const canvas = await html2canvas(target, { scale: 3, backgroundColor: '#ffffff', useCORS: true });
+                const link = document.createElement('a');
+                link.download = `Nota-${lastReceiptOrder.id}.jpg`;
+                link.href = canvas.toDataURL('image/jpeg', 0.95);
+                link.click();
+                showToast('Nota JPG berhasil diunduh!');
+            } catch (err) {
+                showToast('Gagal mengunduh JPG: ' + (err.message || 'Error'));
+            }
+        }
         function buildEscPosText(o) {
             const W = 32, line = '-'.repeat(W) + '\n';
             const lr = (left, right) => {
@@ -1353,6 +1365,7 @@
             renderPiutangNotes();
             const q = document.getElementById('order-search').value.toLowerCase();
             const filtered = state.orders.filter(o => {
+                if (currentOrderFilter !== 'Diambil' && o.status === 'Diambil') return false;
                 const matchFilter = currentOrderFilter === 'Semua' || (currentOrderFilter === 'Piutang' ? (o.method === 'Piutang' || o.method === 'DP') && Number(o.paid || 0) < Number(o.total || 0) : o.status === currentOrderFilter);
                 return matchFilter && (o.id.toLowerCase().includes(q) || o.customer.toLowerCase().includes(q));
             });
@@ -1370,6 +1383,7 @@
             if (!o) return;
             if (st === 'Diambil' && (o.method === 'DP' || o.method === 'Piutang') && Number(o.paid || 0) < Number(o.total || 0)) { openPickupPayModal(o); renderOrders(); return; }
             o.status = st; saveState(); refreshAll();
+            if (st === 'Diambil') showToast(`Pesanan ${o.id} dipindahkan ke Laporan Penjualan!`);
         }
         function openPickupPayModal(o) {
             const total = Number(o.total || 0), paidBefore = Number(o.paid || 0), remaining = Math.max(0, total - paidBefore);
@@ -1534,26 +1548,61 @@
             document.getElementById('rep-expense').textContent = formatRp(exp);
             document.getElementById('rep-net').textContent = formatRp(omzet - exp);
 
-            const tbody = document.getElementById('rep-table-body');
-            if (!tbody) return;
+            const container = document.getElementById('rep-grouped-container');
+            if (!container) return;
             const rows = state.orders.filter(o => {
                 const evs = getCashflowEventsForOrder(o);
                 return evs.some(ev => matchDate(ev.dateKey) && matchCashier(ev.cashierId)) || (matchDate(o.dateKey) && matchCashier(o.cashierId));
             });
-            tbody.innerHTML = rows.length ? rows.map(o => {
+            if (!rows.length) {
+                container.innerHTML = `<div class="bg-white rounded-2xl p-10 text-center text-slate-400 text-sm border border-slate-200 shadow-sm">Tidak ada data pada periode ini.</div>`;
+                return;
+            }
+            const groups = {};
+            rows.forEach(o => {
+                const dk = o.dateKey || 'Lainnya';
+                if (!groups[dk]) groups[dk] = { label: o.dateLabel || dk, items: [], totalMasuk: 0 };
                 const masuk = getCashflowEventsForOrder(o)
                     .filter(ev => matchDate(ev.dateKey) && matchCashier(ev.cashierId))
                     .reduce((s, ev) => s + Number(ev.amount || 0), 0);
-                return `<tr>
+                groups[dk].items.push({ o, masuk });
+                groups[dk].totalMasuk += masuk;
+            });
+
+            container.innerHTML = Object.keys(groups).sort().reverse().map(dateKey => {
+                const g = groups[dateKey];
+                const isCollapsed = Boolean(collapsedReportDates[dateKey]);
+                const tableRows = g.items.map(({ o, masuk }) => `<tr>
                     <td class="px-4 py-3 font-bold">${o.id}</td>
                     <td class="px-4 py-3">${o.dateKey} ${o.time || ''}</td>
                     <td class="px-4 py-3">${o.customer}</td>
                     <td class="px-4 py-3">Order: <b>${o.cashierName || '-'}</b>${o.settlementByName ? `<div class="text-[10px] text-emerald-700 font-bold">Lunas: ${o.settlementByName} (${o.settlementDateKey || ''})</div>` : ''}</td>
                     <td class="px-4 py-3">${o.method}${o.settledOnPickup ? ' (Lunas)' : ''}</td>
                     <td class="px-4 py-3 font-bold text-blue-600">${formatRp(masuk)}</td>
-                    <td class="px-4 py-3 text-right"><button onclick="reprintOrder('${o.id}')" class="text-blue-600 font-bold">Print</button></td>
-                </tr>`;
-            }).join('') : `<tr><td colspan="7" class="px-4 py-8 text-center text-slate-400">Tidak ada data pada periode ini.</td></tr>`;
+                    <td class="px-4 py-3 text-right space-x-2">
+                        <button onclick="reprintOrder('${o.id}')" class="text-blue-600 font-bold">Print</button>
+                        ${(currentUser && currentUser.role === 'admin') ? `<button onclick="deleteOrder('${o.id}')" class="text-rose-500 hover:text-rose-700 font-bold">Hapus</button>` : ''}
+                    </td>
+                </tr>`).join('');
+                return `<div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                    <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between cursor-pointer select-none hover:bg-slate-100 transition-colors" onclick="collapsedReportDates['${dateKey}']=!collapsedReportDates['${dateKey}'];renderReport()">
+                        <div class="flex items-center gap-2">
+                            <span class="text-slate-500 text-xs">${isCollapsed ? '▸' : '▾'}</span>
+                            <span class="text-xs font-extrabold text-slate-800">${g.label}</span>
+                            <span class="text-[11px] font-semibold text-slate-500">(${g.items.length} transaksi)</span>
+                        </div>
+                        <span class="text-xs font-extrabold text-blue-600">${formatRp(g.totalMasuk)}</span>
+                    </div>
+                    <div class="${isCollapsed ? 'hidden' : 'overflow-x-auto'}">
+                        <table class="w-full text-left text-xs">
+                            <thead class="bg-slate-50/70 text-slate-500 uppercase font-bold">
+                                <tr><th class="px-4 py-3">No. Nota</th><th class="px-4 py-3">Tanggal</th><th class="px-4 py-3">Pelanggan</th><th class="px-4 py-3">Kasir &amp; Pelunasan</th><th class="px-4 py-3">Metode</th><th class="px-4 py-3">Total / Masuk Omzet</th><th class="px-4 py-3 text-right">Aksi</th></tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">${tableRows}</tbody>
+                        </table>
+                    </div>
+                </div>`;
+            }).join('');
         }
 
         function renderSettings() {
