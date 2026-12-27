@@ -722,6 +722,27 @@
                         <tbody id="emp-trx-tbody" class="divide-y divide-slate-100"></tbody>
                     </table>
                 </div>
+
+                <!-- Catatan Pengeluaran Karyawan -->
+                <div class="mt-4">
+                    <div class="flex items-center justify-between mb-2">
+                        <h4 class="text-xs font-extrabold text-slate-700 uppercase">Catatan Pengeluaran Akun Ini</h4>
+                        <span id="emp-exp-count" class="text-[11px] font-bold text-rose-600">0 item</span>
+                    </div>
+                    <div class="overflow-x-auto border border-rose-200 rounded-xl">
+                        <table class="w-full text-left text-xs">
+                            <thead class="bg-rose-50/70 text-rose-700 uppercase font-bold">
+                                <tr>
+                                    <th class="px-3 py-2">Tanggal</th>
+                                    <th class="px-3 py-2">Keterangan Pengeluaran</th>
+                                    <th class="px-3 py-2 text-right">Nominal</th>
+                                    <th class="px-3 py-2 text-right">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody id="emp-exp-tbody" class="divide-y divide-rose-100"></tbody>
+                        </table>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
@@ -1637,12 +1658,13 @@
             const relatedOrders = state.orders.filter(o =>
                 o.cashierId === emp.id || (o.settlementById && o.settlementById === emp.id)
             );
+            const empExpenses = state.expenses.filter(x => x.userId === emp.id);
             const totalOmzet = sumOmzetByFilter(ev => ev.cashierId === emp.id);
-            const totalExpense = state.expenses.filter(x => x.userId === emp.id).reduce((s, x) => s + Number(x.amount || 0), 0);
+            const totalExpense = empExpenses.reduce((s, x) => s + Number(x.amount || 0), 0);
             const totalNet = totalOmzet - totalExpense;
 
             document.getElementById('emp-trx-title').textContent = `${emp.name} (${emp.role.toUpperCase()})`;
-            document.getElementById('emp-trx-subtitle').textContent = `Total ${relatedOrders.length} transaksi terkait (order & pelunasan)`;
+            document.getElementById('emp-trx-subtitle').textContent = `Total ${relatedOrders.length} transaksi & ${empExpenses.length} pengeluaran akun ini`;
             document.getElementById('emp-trx-summary').innerHTML = `
                 <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3">
                     <p class="text-[10px] font-bold text-emerald-700 uppercase">Modal Awal</p>
@@ -1682,6 +1704,18 @@
                     <td class="px-3 py-2.5 text-right"><button onclick="reprintOrder('${o.id}')" class="text-blue-600 font-bold">Print</button></td>
                 </tr>`;
             }).join('') : `<tr><td colspan="7" class="px-4 py-8 text-center text-slate-400">Belum ada transaksi untuk akun ini.</td></tr>`;
+
+            const expCountEl = document.getElementById('emp-exp-count');
+            if (expCountEl) expCountEl.textContent = `${empExpenses.length} item`;
+            const expTbody = document.getElementById('emp-exp-tbody');
+            if (expTbody) {
+                expTbody.innerHTML = empExpenses.length ? empExpenses.map(x => `<tr>
+                    <td class="px-3 py-2 font-medium text-slate-600">${x.dateKey || '-'}</td>
+                    <td class="px-3 py-2 font-bold text-slate-800">${x.desc}</td>
+                    <td class="px-3 py-2 text-right font-extrabold text-rose-600">${formatRp(x.amount)}</td>
+                    <td class="px-3 py-2 text-right"><button onclick="deleteExpense(${x.id});openEmployeeTrxModal('${emp.id}');" class="text-rose-500 hover:text-rose-700 font-bold">Hapus</button></td>
+                </tr>`).join('') : `<tr><td colspan="4" class="px-4 py-5 text-center text-slate-400">Belum ada catatan pengeluaran untuk akun ini.</td></tr>`;
+            }
 
             openModal('employee-trx-modal');
             lucide.createIcons();
