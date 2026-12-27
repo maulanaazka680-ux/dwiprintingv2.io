@@ -138,7 +138,7 @@
 
             <!-- TAB 1: DASHBOARD -->
             <section id="tab-dashboard" class="tab-content flex-1 overflow-y-auto p-4 lg:p-6 space-y-6">
-                <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
                     <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
                         <div class="flex items-center justify-between mb-3">
                             <span class="text-xs font-bold text-slate-500 uppercase">Omzet Hari Ini (Akun Anda)</span>
@@ -154,6 +154,14 @@
                         </div>
                         <p id="dash-expense-today" class="text-2xl font-extrabold text-rose-600">Rp 0</p>
                         <button onclick="openModal('expense-modal')" class="text-[11px] text-rose-600 hover:underline font-semibold mt-1">+ Catat Pengeluaran</button>
+                    </div>
+                    <div class="bg-white rounded-2xl p-5 border border-indigo-200 shadow-sm bg-gradient-to-br from-white to-indigo-50/50">
+                        <div class="flex items-center justify-between mb-3">
+                            <span class="text-xs font-bold text-indigo-700 uppercase">Total Bersih Hari Ini</span>
+                            <div class="w-9 h-9 rounded-xl bg-indigo-100 text-indigo-600 flex items-center justify-center"><i data-lucide="badge-dollar-sign" class="w-5 h-5"></i></div>
+                        </div>
+                        <p id="dash-net-today" class="text-2xl font-extrabold text-indigo-700">Rp 0</p>
+                        <p class="text-[11px] text-indigo-600 font-semibold mt-1">Omzet − Pengeluaran</p>
                     </div>
                     <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
                         <div class="flex items-center justify-between mb-3">
@@ -171,6 +179,17 @@
                         <p id="dash-initial-capital" class="text-2xl font-extrabold text-emerald-700">Rp 0</p>
                         <button onclick="openEditCapitalModal()" class="text-[11px] text-blue-600 hover:underline font-semibold mt-1 flex items-center gap-1"><i data-lucide="pencil" class="w-3 h-3"></i> Edit Modal Awal</button>
                     </div>
+                </div>
+
+                <!-- Khusus Admin: Klik Nama Karyawan untuk Melihat Semua Transaksi -->
+                <div id="admin-employee-monitor" class="hidden bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-3">
+                    <div class="flex items-center justify-between">
+                        <h3 class="font-bold text-slate-800 text-sm flex items-center gap-2">
+                            <i data-lucide="users" class="w-4 h-4 text-blue-600"></i> Daftar Akun &amp; Transaksi Karyawan (Klik Nama)
+                        </h3>
+                        <span class="text-[11px] text-slate-400">Klik nama untuk melihat semua transaksi akun</span>
+                    </div>
+                    <div id="admin-employee-cards" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
                 </div>
 
                 <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
@@ -644,31 +663,64 @@
                     <div><label class="block font-semibold text-slate-600 mb-1">Diskon (Rp)</label><input type="number" id="eo-discount" min="0" value="0" oninput="recalcEditOrderTotal()" class="w-full px-3 py-2 border rounded-lg text-xs font-bold"></div>
                     <div><label class="block font-semibold text-slate-600 mb-1">Sudah Dibayar (Rp)</label><input type="number" id="eo-paid" min="0" value="0" class="w-full px-3 py-2 border rounded-lg text-xs font-bold text-blue-700"></div>
                 </div>
-                <div class="bg-blue-50 border border-blue-200 rounded-xl px-3 py-2 flex justify-between items-center font-extrabold text-sm text-blue-700">
-                    <span>Total Baru</span><span id="eo-total-preview">Rp 0</span>
+                <div class="bg-blue-50 border border-blue-200 rounded-xl px-3 py-2 flex justify-between items-center font-extrabold text-blue-700 text-sm">
+                    <span>Total Baru</span>
+                    <span id="eo-total-preview">Rp 0</span>
                 </div>
-            </div>
-            <div class="p-4 bg-slate-50 border-t flex gap-2 shrink-0">
-                <button onclick="closeModal('edit-order-modal')" class="flex-1 py-2.5 bg-slate-200 text-slate-800 rounded-xl font-bold text-sm">Batal</button>
-                <button onclick="saveEditedOrder()" class="flex-1 py-2.5 bg-blue-600 text-white rounded-xl font-bold text-sm">Simpan Perubahan</button>
+                <div class="flex gap-2 pt-1">
+                    <button onclick="closeModal('edit-order-modal')" class="flex-1 py-2.5 bg-slate-200 text-slate-800 rounded-xl font-bold text-sm">Batal</button>
+                    <button onclick="saveEditedOrder()" class="flex-1 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold text-sm">Simpan Perubahan</button>
+                </div>
             </div>
         </div>
     </div>
 
     <div id="receipt-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
-        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-[300px] overflow-hidden flex flex-col max-h-[92vh]">
-            <div class="px-4 py-2.5 bg-slate-900 text-white flex items-center justify-between shrink-0">
-                <span class="text-xs font-bold">Preview Nota (55mm)</span>
-                <button onclick="closeModal('receipt-modal')"><i data-lucide="x" class="w-4 h-4"></i></button>
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden flex flex-col max-h-[90vh]">
+            <div class="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between shrink-0">
+                <h3 class="font-bold text-sm">Preview Nota (58mm)</h3>
+                <button onclick="closeModal('receipt-modal')"><i data-lucide="x" class="w-5 h-5"></i></button>
             </div>
-            <div class="p-4 bg-slate-200/70 overflow-y-auto flex justify-center">
-                <div id="receipt-content" style="width:58mm;min-width:58mm;max-width:58mm;font-family:'Courier New',Courier,monospace;font-size:10px;line-height:1.35;color:#000;background:#fff;"></div>
+            <div class="flex-1 overflow-y-auto p-4 bg-slate-100 flex justify-center">
+                <div id="receipt-content" class="bg-white shadow-sm rounded-lg overflow-hidden"></div>
             </div>
-            <div id="receipt-actions" class="p-3 bg-white border-t space-y-2 shrink-0">
-                <button onclick="printBluetooth55mm()" class="w-full py-2.5 bg-blue-600 text-white rounded-xl font-bold text-xs">Print Bluetooth (55mm)</button>
-                <div class="grid grid-cols-2 gap-2">
-                    <button onclick="printReceipt58mm()" class="py-2 bg-slate-800 text-white rounded-xl font-bold text-xs">Print (55mm)</button>
-                    <button onclick="printReceipt58mm()" class="py-2 bg-emerald-600 text-white rounded-xl font-bold text-xs">Simpan PDF</button>
+            <div class="p-3.5 bg-white border-t border-slate-200 flex gap-2 shrink-0">
+                <button onclick="printReceipt58mm()" class="flex-1 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold text-xs flex items-center justify-center gap-1.5">
+                    <i data-lucide="printer" class="w-4 h-4"></i> Print 58mm
+                </button>
+                <button onclick="printBluetooth55mm()" class="flex-1 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold text-xs flex items-center justify-center gap-1.5">
+                    <i data-lucide="bluetooth" class="w-4 h-4"></i> Bluetooth
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div id="employee-trx-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-3xl overflow-hidden flex flex-col max-h-[88vh]">
+            <div class="px-5 py-4 bg-slate-900 text-white flex items-center justify-between shrink-0">
+                <div>
+                    <h3 class="font-bold text-sm">Semua Transaksi: <span id="emp-trx-title" class="text-blue-300">-</span></h3>
+                    <p id="emp-trx-subtitle" class="text-[11px] text-slate-300">Menampilkan semua order &amp; pelunasan akun ini</p>
+                </div>
+                <button onclick="closeModal('employee-trx-modal')"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <div id="emp-trx-summary" class="grid grid-cols-2 sm:grid-cols-4 gap-3 p-4 bg-slate-50 border-b border-slate-200 shrink-0 text-xs"></div>
+            <div class="flex-1 overflow-y-auto p-4">
+                <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                    <table class="w-full text-left text-xs">
+                        <thead class="bg-slate-50 text-slate-500 uppercase font-bold">
+                            <tr>
+                                <th class="px-3 py-2.5">No. Nota</th>
+                                <th class="px-3 py-2.5">Tanggal</th>
+                                <th class="px-3 py-2.5">Pelanggan</th>
+                                <th class="px-3 py-2.5">Keterangan</th>
+                                <th class="px-3 py-2.5">Metode</th>
+                                <th class="px-3 py-2.5 text-right">Masuk Omzet</th>
+                                <th class="px-3 py-2.5 text-right">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="emp-trx-tbody" class="divide-y divide-slate-100"></tbody>
+                    </table>
                 </div>
             </div>
         </div>
@@ -1398,98 +1450,284 @@
             const editId = document.getElementById('prod-edit-id').value, name = document.getElementById('prod-name').value.trim(), price = parseFloat(document.getElementById('prod-price').value);
             if (!name || isNaN(price) || price <= 0) return;
             const unit = document.getElementById('prod-unit').value.trim() || 'pcs', cat = document.getElementById('prod-cat').value;
-            if (editId) { const i = state.products.findIndex(p => p.id == editId); if (i >= 0) state.products[i] = { id: Number(editId), name, price, unit, cat }; }
-            else state.products.push({ id: Date.now(), name, price, unit, cat });
-            resetProductForm(); saveState(); refreshAll();
+            if (editId) {
+                const i = state.products.findIndex(p => String(p.id) === String(editId));
+                if (i >= 0) state.products[i] = { id: state.products[i].id, name, price, unit, cat };
+            } else {
+                const maxId = state.products.reduce((m, p) => Math.max(m, Number(p.id) || 0), 0);
+                state.products.push({ id: maxId + 1, name, price, unit, cat });
+            }
+            resetProductForm(); saveState(); renderProductsTable(); renderKasirProducts(); showToast('Produk disimpan!');
         }
-        function editProduct(id) { const p = state.products.find(x => x.id === id); if (!p) return; document.getElementById('prod-edit-id').value = p.id; document.getElementById('prod-name').value = p.name; document.getElementById('prod-price').value = p.price; document.getElementById('prod-unit').value = p.unit; document.getElementById('prod-cat').value = p.cat; document.getElementById('btn-cancel-prod').classList.remove('hidden'); }
-        function resetProductForm() { document.getElementById('prod-edit-id').value = ''; document.getElementById('prod-name').value = ''; document.getElementById('prod-price').value = ''; document.getElementById('btn-cancel-prod').classList.add('hidden'); }
-        function deleteProduct(id) { state.products = state.products.filter(p => p.id !== id); saveState(); refreshAll(); }
+        function editProduct(id) {
+            const p = state.products.find(x => x.id === id); if (!p) return;
+            document.getElementById('prod-edit-id').value = p.id;
+            document.getElementById('prod-name').value = p.name;
+            document.getElementById('prod-price').value = p.price;
+            document.getElementById('prod-unit').value = p.unit;
+            document.getElementById('prod-cat').value = p.cat;
+            document.getElementById('btn-cancel-prod').classList.remove('hidden');
+        }
+        function resetProductForm() {
+            document.getElementById('prod-edit-id').value = '';
+            document.getElementById('prod-name').value = '';
+            document.getElementById('prod-price').value = '';
+            document.getElementById('prod-unit').value = 'pcs';
+            document.getElementById('btn-cancel-prod').classList.add('hidden');
+        }
+        function deleteProduct(id) { state.products = state.products.filter(p => p.id !== id); saveState(); renderProductsTable(); renderKasirProducts(); }
 
-        function setReportPeriod(p) { reportPeriod = p; document.getElementById('rep-custom-dates').classList.toggle('hidden', p !== 'custom'); renderReport(); }
+        function setReportPeriod(p) {
+            reportPeriod = p;
+            const customEl = document.getElementById('rep-custom-dates');
+            if (customEl) customEl.classList.toggle('hidden', p !== 'custom');
+            renderReport();
+        }
         function renderCashierChips() {
-            const q = document.getElementById('rep-cashier-search').value.toLowerCase();
-            document.getElementById('rep-cashier-chips').innerHTML = [`<button onclick="reportCashierFilter='Semua';renderReport()" class="px-2.5 py-1 rounded-full text-[11px] font-bold ${reportCashierFilter==='Semua'?'bg-blue-600 text-white':'bg-slate-100'}">Semua</button>`].concat(state.employees.filter(e => e.name.toLowerCase().includes(q)).map(e => `<button onclick="reportCashierFilter='${e.id}';renderReport()" class="px-2.5 py-1 rounded-full text-[11px] font-bold ${reportCashierFilter===e.id?'bg-blue-600 text-white':'bg-slate-100'}">${e.name}</button>`)).join('');
+            const el = document.getElementById('rep-cashier-chips');
+            if (!el) return;
+            const q = (document.getElementById('rep-cashier-search')?.value || '').toLowerCase();
+            const emps = state.employees.filter(e => e.name.toLowerCase().includes(q));
+            const allBtn = `<button onclick="reportCashierFilter='Semua';renderReport()" class="px-2.5 py-1 rounded-lg text-[11px] font-bold ${reportCashierFilter==='Semua'?'bg-blue-600 text-white':'bg-slate-100 text-slate-600'}">Semua</button>`;
+            el.innerHTML = allBtn + emps.map(e => `<button onclick="reportCashierFilter='${e.id}';renderReport()" class="px-2.5 py-1 rounded-lg text-[11px] font-bold ${reportCashierFilter===e.id?'bg-blue-600 text-white':'bg-slate-100 text-slate-600'}">${e.name}</button>`).join('');
         }
         function renderReport() {
             renderCashierChips();
-            const today = getTodayKey(), month = today.slice(0, 7), s = document.getElementById('rep-date-start').value, e = document.getElementById('rep-date-end').value;
-            const inRange = dk => reportPeriod === 'harian' ? dk === today : reportPeriod === 'bulanan' ? (dk || '').startsWith(month) : ((!s || dk >= s) && (!e || dk <= e));
-            const matchCashier = cid => reportCashierFilter === 'Semua' || cid === reportCashierFilter;
-            const orders = state.orders.filter(o =>
-                (inRange(o.dateKey) && matchCashier(o.cashierId)) ||
-                (o.settlementDateKey && inRange(o.settlementDateKey) && matchCashier(o.settlementById || o.cashierId))
-            );
-            const exps = state.expenses.filter(x => inRange(x.dateKey) && matchCashier(x.userId));
-            const omzet = sumOmzetByFilter(ev => inRange(ev.dateKey) && matchCashier(ev.cashierId));
-            const expTotal = exps.reduce((acc, x) => acc + x.amount, 0);
-            document.getElementById('rep-capital').textContent = formatRp(state.employees.reduce((acc, emp) => acc + (emp.modal || 0), 0));
+            const today = getTodayKey();
+            const monthKey = today.slice(0, 7);
+            const start = document.getElementById('rep-date-start')?.value || today;
+            const end = document.getElementById('rep-date-end')?.value || today;
+            const matchDate = dk => {
+                if (reportPeriod === 'harian') return dk === today;
+                if (reportPeriod === 'bulanan') return String(dk || '').startsWith(monthKey);
+                return dk >= start && dk <= end;
+            };
+            const matchCashier = id => reportCashierFilter === 'Semua' || id === reportCashierFilter;
+
+            const omzet = sumOmzetByFilter(ev => matchDate(ev.dateKey) && matchCashier(ev.cashierId));
+            const exp = state.expenses.filter(x => matchDate(x.dateKey) && matchCashier(x.userId)).reduce((s, x) => s + Number(x.amount || 0), 0);
+            const cap = state.employees.filter(e => matchCashier(e.id)).reduce((s, e) => s + Number(e.modal || 0), 0);
+
+            document.getElementById('rep-capital').textContent = formatRp(cap);
             document.getElementById('rep-omzet').textContent = formatRp(omzet);
-            document.getElementById('rep-expense').textContent = formatRp(expTotal);
-            document.getElementById('rep-net').textContent = formatRp(omzet - expTotal);
-            document.getElementById('rep-table-body').innerHTML = orders.map(o => {
-                const cashierInfo = o.settlementByName
-                    ? `<div>Order: <b>${o.cashierName || '-'}</b></div><div class="text-[10px] text-emerald-700 font-semibold">Lunas: ${o.settlementByName} (${o.settlementDateKey || ''}${o.settlementTime ? ' ' + o.settlementTime : ''})</div>`
-                    : `<span>${o.cashierName || '-'}</span>`;
-                const masukPeriode = getCashflowEventsForOrder(o)
-                    .filter(ev => inRange(ev.dateKey) && matchCashier(ev.cashierId))
-                    .reduce((sum, ev) => sum + Number(ev.amount || 0), 0);
-                return `<tr><td class="px-4 py-3 font-bold">${o.id}</td><td class="px-4 py-3">${o.dateKey}</td><td class="px-4 py-3">${o.customer}</td><td class="px-4 py-3">${cashierInfo}</td><td class="px-4 py-3">${o.method}${o.settledOnPickup ? ' <span class="text-[10px] text-emerald-700 font-bold">(Lunas)</span>' : ''}</td><td class="px-4 py-3 font-bold text-blue-600">${formatRp(masukPeriode)}${masukPeriode !== Number(o.total || 0) ? `<div class="text-[10px] text-slate-400 font-normal">Total: ${formatRp(o.total)}</div>` : ''}</td><td class="px-4 py-3 text-right"><button onclick="reprintOrder('${o.id}')" class="text-blue-600 font-bold">Print</button></td></tr>`;
-            }).join('');
+            document.getElementById('rep-expense').textContent = formatRp(exp);
+            document.getElementById('rep-net').textContent = formatRp(omzet - exp);
+
+            const tbody = document.getElementById('rep-table-body');
+            if (!tbody) return;
+            const rows = state.orders.filter(o => {
+                const evs = getCashflowEventsForOrder(o);
+                return evs.some(ev => matchDate(ev.dateKey) && matchCashier(ev.cashierId)) || (matchDate(o.dateKey) && matchCashier(o.cashierId));
+            });
+            tbody.innerHTML = rows.length ? rows.map(o => {
+                const masuk = getCashflowEventsForOrder(o)
+                    .filter(ev => matchDate(ev.dateKey) && matchCashier(ev.cashierId))
+                    .reduce((s, ev) => s + Number(ev.amount || 0), 0);
+                return `<tr>
+                    <td class="px-4 py-3 font-bold">${o.id}</td>
+                    <td class="px-4 py-3">${o.dateKey} ${o.time || ''}</td>
+                    <td class="px-4 py-3">${o.customer}</td>
+                    <td class="px-4 py-3">Order: <b>${o.cashierName || '-'}</b>${o.settlementByName ? `<div class="text-[10px] text-emerald-700 font-bold">Lunas: ${o.settlementByName} (${o.settlementDateKey || ''})</div>` : ''}</td>
+                    <td class="px-4 py-3">${o.method}${o.settledOnPickup ? ' (Lunas)' : ''}</td>
+                    <td class="px-4 py-3 font-bold text-blue-600">${formatRp(masuk)}</td>
+                    <td class="px-4 py-3 text-right"><button onclick="reprintOrder('${o.id}')" class="text-blue-600 font-bold">Print</button></td>
+                </tr>`;
+            }).join('') : `<tr><td colspan="7" class="px-4 py-8 text-center text-slate-400">Tidak ada data pada periode ini.</td></tr>`;
         }
 
         function renderSettings() {
-            document.getElementById('set-logo').value = state.settings.logo || '';
-            document.getElementById('set-name').value = state.settings.name || '';
-            document.getElementById('set-address').value = state.settings.address || '';
-            document.getElementById('set-phone').value = state.settings.phone || '';
-            document.getElementById('set-footer').value = state.settings.footer || '';
-            document.getElementById('set-auto-bt').checked = !!state.settings.autoBluetooth;
-            document.getElementById('set-gas-url').value = state.settings.gasUrl || localStorage.getItem('dwi_printing_gas_url') || '';
-            document.getElementById('set-firebase-json').value = localStorage.getItem('dwi_printing_firebase_config') || '';
-            document.getElementById('emp-list').innerHTML = state.employees.map(e => `<div class="px-3 py-2.5 flex items-center justify-between text-xs"><div><p class="font-bold">${e.name}</p><p class="text-[10px] text-slate-500">${e.role.toUpperCase()} • PIN: ${e.pin}</p></div><button onclick="editEmployee('${e.id}')" class="text-blue-600 font-bold">Edit</button></div>`).join('');
+            const s = state.settings || {};
+            if (document.getElementById('set-logo')) document.getElementById('set-logo').value = s.logo || '';
+            if (document.getElementById('set-name')) document.getElementById('set-name').value = s.name || 'DWI PRINTING';
+            if (document.getElementById('set-address')) document.getElementById('set-address').value = s.address || '';
+            if (document.getElementById('set-phone')) document.getElementById('set-phone').value = s.phone || '';
+            if (document.getElementById('set-footer')) document.getElementById('set-footer').value = s.footer || '';
+            if (document.getElementById('set-auto-bt')) document.getElementById('set-auto-bt').checked = Boolean(s.autoBluetooth);
+            if (document.getElementById('set-gas-url')) document.getElementById('set-gas-url').value = s.gasUrl || '';
+            if (document.getElementById('set-firebase-json')) {
+                document.getElementById('set-firebase-json').value = localStorage.getItem('dwi_printing_firebase_config') || '';
+            }
+            const empList = document.getElementById('emp-list');
+            if (empList) {
+                empList.innerHTML = state.employees.map(e => `<div class="px-3.5 py-2.5 flex items-center justify-between text-xs bg-white">
+                    <div><span class="font-bold text-slate-800">${e.name}</span> <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 uppercase">${e.role}</span><p class="text-[10px] text-slate-400">PIN: ${e.pin}</p></div>
+                    <div class="space-x-2">
+                        <button onclick="editEmployee('${e.id}')" class="text-blue-600 font-bold">Edit</button>
+                        ${e.id !== 'emp-admin' ? `<button onclick="deleteEmployee('${e.id}')" class="text-rose-500 font-bold">Hapus</button>` : ''}
+                    </div>
+                </div>`).join('');
+            }
         }
         function saveSettings() {
-            const gasUrl = document.getElementById('set-gas-url').value.trim();
-            GAS_API_URL = gasUrl; localStorage.setItem('dwi_printing_gas_url', gasUrl);
-            state.settings = { logo: document.getElementById('set-logo').value.trim(), name: document.getElementById('set-name').value.trim() || 'DWI PRINTING', address: document.getElementById('set-address').value.trim(), phone: document.getElementById('set-phone').value.trim(), footer: document.getElementById('set-footer').value.trim(), autoBluetooth: document.getElementById('set-auto-bt').checked, gasUrl };
-            saveState(); applyStoreBranding(); showToast('Pengaturan toko disimpan!');
+            state.settings.logo = (document.getElementById('set-logo')?.value || '').trim();
+            state.settings.name = (document.getElementById('set-name')?.value || 'DWI PRINTING').trim();
+            state.settings.address = (document.getElementById('set-address')?.value || '').trim();
+            state.settings.phone = (document.getElementById('set-phone')?.value || '').trim();
+            state.settings.footer = (document.getElementById('set-footer')?.value || '').trim();
+            state.settings.autoBluetooth = Boolean(document.getElementById('set-auto-bt')?.checked);
+            state.settings.gasUrl = (document.getElementById('set-gas-url')?.value || '').trim();
+            if (state.settings.gasUrl) localStorage.setItem('dwi_printing_gas_url', state.settings.gasUrl);
+            applyStoreBranding(); saveState(); showToast('Pengaturan toko disimpan!');
         }
-        function testSpreadsheetSync() { saveSettings(); if (!getGasApiUrl()) return showToast('Isi URL Web App /exec terlebih dahulu!'); syncWithServer(false); }
+        function testSpreadsheetSync() {
+            const url = (document.getElementById('set-gas-url')?.value || '').trim();
+            if (!url) return showToast('Masukkan URL Web App terlebih dahulu!');
+            state.settings.gasUrl = url;
+            localStorage.setItem('dwi_printing_gas_url', url);
+            saveState(); syncWithServer(false);
+        }
         function saveEmployee() {
-            const editId = document.getElementById('emp-edit-id').value, name = document.getElementById('emp-name').value.trim(), pin = document.getElementById('emp-pin').value.trim(), role = document.getElementById('emp-role').value;
+            const editId = document.getElementById('emp-edit-id').value;
+            const name = document.getElementById('emp-name').value.trim();
+            const pin = document.getElementById('emp-pin').value.trim();
+            const role = document.getElementById('emp-role').value;
             if (!name || !pin) return showToast('Nama dan PIN wajib diisi!');
-            if (editId) { const i = state.employees.findIndex(e => e.id === editId); if (i >= 0) { state.employees[i].name = name; state.employees[i].pin = pin; state.employees[i].role = role; } showToast('Akun karyawan diperbarui!'); }
-            else { state.employees.push({ id: 'emp-' + Date.now(), name, pin, role, modal: 0 }); showToast('Akun karyawan ditambahkan!'); }
-            cancelEmployeeEdit(); saveState(); renderLoginUsers(); renderSettings();
+            if (editId) {
+                const i = state.employees.findIndex(e => e.id === editId);
+                if (i >= 0) state.employees[i] = Object.assign({}, state.employees[i], { name, pin, role });
+            } else {
+                state.employees.push({ id: 'emp-' + Date.now(), name, pin, role, modal: 0 });
+            }
+            cancelEmployeeEdit(); saveState(); renderSettings(); renderLoginUsers(); showToast('Akun karyawan disimpan!');
         }
-        function editEmployee(id) { const e = state.employees.find(x => x.id === id); if (!e) return; document.getElementById('emp-edit-id').value = e.id; document.getElementById('emp-name').value = e.name; document.getElementById('emp-pin').value = e.pin; document.getElementById('emp-role').value = e.role; document.getElementById('btn-save-emp').textContent = 'Update Akun Karyawan'; document.getElementById('btn-cancel-emp').classList.remove('hidden'); }
-        function cancelEmployeeEdit() { document.getElementById('emp-edit-id').value = ''; document.getElementById('emp-name').value = ''; document.getElementById('emp-pin').value = ''; document.getElementById('emp-role').value = 'karyawan'; document.getElementById('btn-save-emp').textContent = 'Simpan Akun Karyawan'; document.getElementById('btn-cancel-emp').classList.add('hidden'); }
+        function editEmployee(id) {
+            const e = state.employees.find(x => x.id === id); if (!e) return;
+            document.getElementById('emp-edit-id').value = e.id;
+            document.getElementById('emp-name').value = e.name;
+            document.getElementById('emp-pin').value = e.pin;
+            document.getElementById('emp-role').value = e.role;
+            document.getElementById('btn-cancel-emp').classList.remove('hidden');
+        }
+        function cancelEmployeeEdit() {
+            document.getElementById('emp-edit-id').value = '';
+            document.getElementById('emp-name').value = '';
+            document.getElementById('emp-pin').value = '';
+            document.getElementById('emp-role').value = 'karyawan';
+            document.getElementById('btn-cancel-emp').classList.add('hidden');
+        }
+        function deleteEmployee(id) {
+            state.employees = state.employees.filter(e => e.id !== id);
+            saveState(); renderSettings(); renderLoginUsers();
+        }
         function openCloseShiftModal() {
             if (!currentUser) return;
             const today = getTodayKey();
-            const myOrders = state.orders.filter(o => (o.dateKey === today && o.cashierId === currentUser.id) || (o.settlementDateKey === today && (o.settlementById || o.cashierId) === currentUser.id));
-            const myExps = state.expenses.filter(x => x.dateKey === today && x.userId === currentUser.id);
-            const capital = Number(currentUser.modal || 0);
             const omzet = sumOmzetByFilter(ev => ev.dateKey === today && ev.cashierId === currentUser.id);
-            const expTotal = myExps.reduce((s, x) => s + Number(x.amount || 0), 0);
-            document.getElementById('cs-name').textContent = `${currentUser.name} (${currentUser.role.toUpperCase()})`; document.getElementById('cs-date').textContent = today;
-            document.getElementById('cs-capital').textContent = formatRp(capital); document.getElementById('cs-count').textContent = `${myOrders.length} transaksi`;
-            document.getElementById('cs-omzet').textContent = formatRp(omzet); document.getElementById('cs-expense').textContent = formatRp(expTotal);
-            document.getElementById('cs-final').textContent = formatRp(capital + omzet - expTotal);
-            openModal('close-shift-modal'); lucide.createIcons();
+            const exp = state.expenses.filter(x => x.dateKey === today && x.userId === currentUser.id).reduce((s, x) => s + Number(x.amount || 0), 0);
+            const count = state.orders.filter(o => (o.dateKey === today && o.cashierId === currentUser.id) || (o.settlementDateKey === today && o.settlementById === currentUser.id)).length;
+            const cap = Number(currentUser.modal || 0);
+            document.getElementById('cs-name').textContent = currentUser.name;
+            document.getElementById('cs-date').textContent = today;
+            document.getElementById('cs-capital').textContent = formatRp(cap);
+            document.getElementById('cs-count').textContent = `${count} transaksi`;
+            document.getElementById('cs-omzet').textContent = formatRp(omzet);
+            document.getElementById('cs-expense').textContent = formatRp(exp);
+            document.getElementById('cs-final').textContent = formatRp(cap + omzet - exp);
+            openModal('close-shift-modal');
         }
-        function confirmCloseShift() { closeModal('close-shift-modal'); doLogout(); }
+        function confirmCloseShift() {
+            closeModal('close-shift-modal');
+            doLogout();
+            showToast('Kasir ditutup & keluar akun.');
+        }
+
+        function openEmployeeTrxModal(empId) {
+            const emp = state.employees.find(e => e.id === empId);
+            if (!emp) return;
+            const relatedOrders = state.orders.filter(o =>
+                o.cashierId === emp.id || (o.settlementById && o.settlementById === emp.id)
+            );
+            const totalOmzet = sumOmzetByFilter(ev => ev.cashierId === emp.id);
+            const totalExpense = state.expenses.filter(x => x.userId === emp.id).reduce((s, x) => s + Number(x.amount || 0), 0);
+            const totalNet = totalOmzet - totalExpense;
+
+            document.getElementById('emp-trx-title').textContent = `${emp.name} (${emp.role.toUpperCase()})`;
+            document.getElementById('emp-trx-subtitle').textContent = `Total ${relatedOrders.length} transaksi terkait (order & pelunasan)`;
+            document.getElementById('emp-trx-summary').innerHTML = `
+                <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3">
+                    <p class="text-[10px] font-bold text-emerald-700 uppercase">Modal Awal</p>
+                    <p class="text-sm font-extrabold text-emerald-700 mt-0.5">${formatRp(emp.modal || 0)}</p>
+                </div>
+                <div class="bg-white border border-slate-200 rounded-xl p-3">
+                    <p class="text-[10px] font-bold text-slate-500 uppercase">Total Omzet</p>
+                    <p class="text-sm font-extrabold text-blue-600 mt-0.5">${formatRp(totalOmzet)}</p>
+                </div>
+                <div class="bg-white border border-slate-200 rounded-xl p-3">
+                    <p class="text-[10px] font-bold text-slate-500 uppercase">Total Pengeluaran</p>
+                    <p class="text-sm font-extrabold text-rose-600 mt-0.5">${formatRp(totalExpense)}</p>
+                </div>
+                <div class="bg-indigo-50 border border-indigo-200 rounded-xl p-3">
+                    <p class="text-[10px] font-bold text-indigo-700 uppercase">Total Bersih</p>
+                    <p class="text-sm font-extrabold text-indigo-700 mt-0.5">${formatRp(totalNet)}</p>
+                </div>`;
+
+            const tbody = document.getElementById('emp-trx-tbody');
+            tbody.innerHTML = relatedOrders.length ? relatedOrders.map(o => {
+                const isOrderMaker = o.cashierId === emp.id;
+                const isSettler = o.settlementById === emp.id;
+                let ket = '';
+                if (isOrderMaker && isSettler) ket = `<span class="text-blue-700 font-semibold">Order &amp; Lunas</span>`;
+                else if (isOrderMaker) ket = `Order${o.settlementByName ? `<div class="text-[10px] text-emerald-700">Lunas: ${o.settlementByName}</div>` : ''}`;
+                else ket = `<span class="text-emerald-700 font-semibold">Pelunasan</span><div class="text-[10px] text-slate-500">Order: ${o.cashierName || '-'}</div>`;
+                const masukEmp = getCashflowEventsForOrder(o)
+                    .filter(ev => ev.cashierId === emp.id)
+                    .reduce((sum, ev) => sum + Number(ev.amount || 0), 0);
+                return `<tr>
+                    <td class="px-3 py-2.5 font-bold">${o.id}</td>
+                    <td class="px-3 py-2.5">${o.dateKey}<div class="text-[10px] text-slate-400">${o.time || ''}</div></td>
+                    <td class="px-3 py-2.5">${o.customer}</td>
+                    <td class="px-3 py-2.5">${ket}</td>
+                    <td class="px-3 py-2.5">${o.method}${o.settledOnPickup ? ' <span class="text-[10px] text-emerald-700 font-bold">(Lunas)</span>' : ''}</td>
+                    <td class="px-3 py-2.5 text-right font-bold text-blue-600">${formatRp(masukEmp)}</td>
+                    <td class="px-3 py-2.5 text-right"><button onclick="reprintOrder('${o.id}')" class="text-blue-600 font-bold">Print</button></td>
+                </tr>`;
+            }).join('') : `<tr><td colspan="7" class="px-4 py-8 text-center text-slate-400">Belum ada transaksi untuk akun ini.</td></tr>`;
+
+            openModal('employee-trx-modal');
+            lucide.createIcons();
+        }
         function renderDashboard() {
             if (!currentUser) return;
             const today = getTodayKey(), isAdmin = currentUser.role === 'admin';
-            const myExpsToday = state.expenses.filter(x => x.dateKey === today && (isAdmin || x.userId === currentUser.id));
-            const salesToday = sumOmzetByFilter(ev => ev.dateKey === today && (isAdmin || ev.cashierId === currentUser.id));
+            const myExpsToday = state.expenses.filter(x => x.dateKey === today && x.userId === currentUser.id);
+            const salesToday = sumOmzetByFilter(ev => ev.dateKey === today && ev.cashierId === currentUser.id);
             const expToday = myExpsToday.reduce((s, x) => s + Number(x.amount || 0), 0);
+            const netToday = salesToday - expToday;
             const procCount = state.orders.filter(o => o.status === 'Antri' || o.status === 'Diproses').length;
-            document.getElementById('dash-sales-today').textContent = formatRp(salesToday); document.getElementById('dash-expense-today').textContent = formatRp(expToday);
-            document.getElementById('dash-orders-process').textContent = procCount; document.getElementById('dash-initial-capital').textContent = formatRp(currentUser.modal || 0);
+            document.getElementById('dash-sales-today').textContent = formatRp(salesToday);
+            document.getElementById('dash-expense-today').textContent = formatRp(expToday);
+            const netEl = document.getElementById('dash-net-today');
+            if (netEl) netEl.textContent = formatRp(netToday);
+            document.getElementById('dash-orders-process').textContent = procCount;
+            document.getElementById('dash-initial-capital').textContent = formatRp(currentUser.modal || 0);
             const badge = document.getElementById('badge-pesanan-proses'); if (badge) badge.textContent = procCount;
+
+            const monitorBox = document.getElementById('admin-employee-monitor');
+            const cardsEl = document.getElementById('admin-employee-cards');
+            if (monitorBox && cardsEl) {
+                if (isAdmin) {
+                    monitorBox.classList.remove('hidden');
+                    cardsEl.innerHTML = state.employees.map(emp => {
+                        const empOmzet = sumOmzetByFilter(ev => ev.dateKey === today && ev.cashierId === emp.id);
+                        const empExp = state.expenses.filter(x => x.dateKey === today && x.userId === emp.id).reduce((s, x) => s + Number(x.amount || 0), 0);
+                        const empCount = state.orders.filter(o => o.cashierId === emp.id || o.settlementById === emp.id).length;
+                        return `<button onclick="openEmployeeTrxModal('${emp.id}')" class="text-left p-3.5 rounded-xl border border-slate-200 hover:border-blue-400 hover:bg-blue-50/40 transition-all">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="font-bold text-slate-800 text-xs truncate">${emp.name}</span>
+                                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 uppercase">${emp.role}</span>
+                            </div>
+                            <div class="mt-2 space-y-0.5 text-[11px]">
+                                <div class="flex justify-between"><span class="text-slate-500">Modal Awal</span><span class="font-bold text-emerald-700">${formatRp(emp.modal || 0)}</span></div>
+                                <div class="flex justify-between"><span class="text-slate-500">Omzet Harian</span><span class="font-bold text-blue-600">${formatRp(empOmzet)}</span></div>
+                                <div class="flex justify-between"><span class="text-slate-500">Bersih Harian</span><span class="font-bold text-indigo-700">${formatRp(empOmzet - empExp)}</span></div>
+                            </div>
+                            <p class="mt-2 text-[10px] font-semibold text-blue-600">Lihat ${empCount} transaksi →</p>
+                        </button>`;
+                    }).join('');
+                } else {
+                    monitorBox.classList.add('hidden');
+                }
+            }
             const recentEl = document.getElementById('dash-recent-trx');
             if (recentEl) { const recent = state.orders.slice(0, 8); recentEl.innerHTML = recent.length ? recent.map(o => `<div class="flex items-center justify-between p-2.5 bg-slate-50 border border-slate-100 rounded-xl text-xs"><div class="min-w-0 pr-2"><p class="font-bold text-slate-800 truncate">${o.id} • ${o.customer}</p><p class="text-[10px] text-slate-500">${o.dateKey} ${o.time || ''} • ${o.method}${o.settlementByName ? ` • Lunas: ${o.settlementByName}` : ''}</p></div><span class="font-extrabold text-blue-600 shrink-0">${formatRp(o.total)}</span></div>`).join('') : `<p class="text-xs text-slate-400 text-center py-6">Belum ada transaksi.</p>`; }
             const expEl = document.getElementById('dash-expense-list');
