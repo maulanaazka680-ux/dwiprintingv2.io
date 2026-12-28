@@ -317,11 +317,14 @@
                 </div>
 
                 <div id="piutang-summary-box" class="hidden mb-4 bg-rose-50 border border-rose-200 rounded-2xl p-4 space-y-2">
-                    <div class="flex items-center justify-between">
-                        <h3 class="text-xs font-extrabold text-rose-700 flex items-center gap-1.5"><i data-lucide="alert-circle" class="w-4 h-4"></i> Catatan Khusus Piutang (Belum Lunas)</h3>
+                    <div class="flex items-center justify-between cursor-pointer select-none" onclick="togglePiutangBox()">
+                        <h3 class="text-xs font-extrabold text-rose-700 flex items-center gap-1.5">
+                            <span id="piutang-toggle-icon" class="text-rose-600 text-[11px]">▾</span>
+                            <i data-lucide="alert-circle" class="w-4 h-4"></i> Catatan Khusus Piutang (Belum Lunas)
+                        </h3>
                         <span id="piutang-total-badge" class="text-xs font-extrabold text-white bg-rose-600 px-2.5 py-1 rounded-full">Rp 0</span>
                     </div>
-                    <div id="piutang-list" class="space-y-2"></div>
+                    <div id="piutang-list" class="space-y-2 pt-1"></div>
                 </div>
 
                 <div id="orders-container" class="space-y-4"></div>
@@ -872,7 +875,7 @@
 
         let state = JSON.parse(JSON.stringify(DEFAULT_STATE));
         let currentUser = null, cart = [], lastReceiptOrder = null, currentOrderFilter = 'Semua';
-        let collapsedDates = {}, collapsedReportDates = {}, reportPeriod = 'harian', reportCashierFilter = 'Semua';
+        let collapsedDates = {}, collapsedReportDates = {}, isPiutangCollapsed = false, reportPeriod = 'harian', reportCashierFilter = 'Semua';
         let salesChartInstance = null, btDevice = null, btCharacteristic = null;
         let syncDebounceTimer = null, isSyncing = false;
         window.lastServerUpdatedAt = null;
@@ -1347,22 +1350,23 @@
             state.orders.unshift(order); saveState(); clearCart(); document.getElementById('cart-customer').value = '';
             refreshAll(); showReceipt(order);
         }
-
-        function filterOrderStatus(st) {
-            currentOrderFilter = st;
-            document.querySelectorAll('.order-filter-btn').forEach(btn => {
-                const active = btn.dataset.filter === st;
-                btn.className = active ? 'order-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-blue-600 text-white' : 'order-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-white border border-slate-200 text-slate-600';
-            });
-            renderOrders();
+        function togglePiutangBox() {
+            isPiutangCollapsed = !isPiutangCollapsed;
+            const list = document.getElementById('piutang-list');
+            const icon = document.getElementById('piutang-toggle-icon');
+            if (list) list.classList.toggle('hidden', isPiutangCollapsed);
+            if (icon) icon.textContent = isPiutangCollapsed ? '▸' : '▾';
         }
         function renderPiutangNotes() {
             const box = document.getElementById('piutang-summary-box'), list = document.getElementById('piutang-list'), badge = document.getElementById('piutang-total-badge');
+            const icon = document.getElementById('piutang-toggle-icon');
             const unpaid = state.orders.filter(o => (o.method === 'Piutang' || o.method === 'DP') && Number(o.paid || 0) < Number(o.total || 0));
             if (!unpaid.length) { box.classList.add('hidden'); return; }
             const totalSisa = unpaid.reduce((s, o) => s + (Number(o.total || 0) - Number(o.paid || 0)), 0);
             box.classList.remove('hidden');
             badge.textContent = 'Total Sisa: ' + formatRp(totalSisa);
+            list.classList.toggle('hidden', isPiutangCollapsed);
+            if (icon) icon.textContent = isPiutangCollapsed ? '▸' : '▾';
             list.innerHTML = unpaid.map(o => {
                 const sisa = Math.max(0, Number(o.total || 0) - Number(o.paid || 0));
                 return `<div class="bg-white border border-rose-200 rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs"><div><span class="font-extrabold text-slate-800">${o.id}</span> • <span class="font-bold text-blue-700">${o.customer}</span><span class="ml-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-100 text-rose-700">${o.method} • ${o.status}</span><p class="text-[11px] text-slate-500">Total ${formatRp(o.total)} • Dibayar ${formatRp(o.paid)} • <b class="text-rose-600">Sisa ${formatRp(sisa)}</b></p></div><button onclick="openPickupPayModalById('${o.id}')" class="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-[11px] font-bold">Pelunasan</button></div>`;
