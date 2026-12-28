@@ -444,7 +444,22 @@
                 <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
                     <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-3">
                         <h3 class="font-bold text-slate-800 text-sm mb-2 flex items-center gap-2"><i data-lucide="store" class="w-4 h-4 text-blue-600"></i> Identitas &amp; Pengaturan Nota</h3>
-                        <div><label class="block text-xs font-semibold text-slate-600 mb-1">URL Logo Toko</label><input type="text" id="set-logo" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs"></div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Logo Toko (Upload JPG / PNG)</label>
+                            <div class="flex items-center gap-3">
+                                <div id="set-logo-preview" class="w-14 h-14 rounded-xl border border-slate-300 bg-slate-50 flex items-center justify-center overflow-hidden shrink-0">
+                                    <i data-lucide="image" class="w-5 h-5 text-slate-400"></i>
+                                </div>
+                                <div class="flex-1 space-y-1.5">
+                                    <input type="file" id="set-logo-file" accept="image/jpeg,image/png,.jpg,.jpeg,.png" onchange="handleLogoUpload(event)" class="block w-full text-xs text-slate-600 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100">
+                                    <div class="flex items-center gap-2">
+                                        <span class="text-[10px] text-slate-400">Otomatis dikompres agar ringan &amp; tampil di nota</span>
+                                        <button type="button" onclick="clearLogo()" class="text-[10px] font-bold text-rose-500 hover:underline">Hapus Logo</button>
+                                    </div>
+                                </div>
+                            </div>
+                            <input type="hidden" id="set-logo">
+                        </div>
                         <div><label class="block text-xs font-semibold text-slate-600 mb-1">Nama Toko</label><input type="text" id="set-name" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-bold"></div>
                         <div><label class="block text-xs font-semibold text-slate-600 mb-1">Alamat Toko</label><input type="text" id="set-address" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs"></div>
                         <div><label class="block text-xs font-semibold text-slate-600 mb-1">No. Tlp / WA</label><input type="text" id="set-phone" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs"></div>
@@ -1160,7 +1175,7 @@
                 : '';
             return `<div style="width:58mm;padding:2mm 2.5mm;box-sizing:border-box;font-family:'Courier New',Courier,monospace;font-size:10px;line-height:1.35;color:#000;background:#fff;">
                 <div style="text-align:center;">
-                    ${logoSrc ? `<img src="${logoSrc}" style="max-height:14mm;max-width:36mm;display:block;margin:0 auto 2mm auto;" onerror="this.style.display='none'">` : ''}
+                    ${logoSrc ? `<img src="${logoSrc}" alt="Logo" style="max-height:16mm;max-width:42mm;width:auto;height:auto;object-fit:contain;display:block;margin:0 auto 2mm auto;print-color-adjust:exact;-webkit-print-color-adjust:exact;" onerror="this.style.display='none'">` : ''}
                     <div style="font-size:12px;font-weight:bold;">${state.settings.name || 'DWI PRINTING'}</div>
                     <div style="font-size:8.5px;">${state.settings.address || ''}</div>
                     ${phone ? `<div style="font-size:8.5px;">Telp/WA: ${phone}</div>` : ''}
@@ -1676,6 +1691,7 @@
             const s = state.settings || {};
             const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v || ''; };
             setVal('set-logo', s.logo);
+            updateLogoPreview(s.logo || '');
             setVal('set-name', s.name);
             setVal('set-address', s.address);
             setVal('set-phone', s.phone);
@@ -1700,6 +1716,62 @@
                         </div>
                     </div>`).join('');
             }
+        }
+        function updateLogoPreview(dataUrl) {
+            const box = document.getElementById('set-logo-preview');
+            if (!box) return;
+            if (dataUrl) {
+                box.innerHTML = `<img src="${dataUrl}" alt="Preview Logo" class="w-full h-full object-contain bg-white">`;
+            } else {
+                box.innerHTML = `<i data-lucide="image" class="w-5 h-5 text-slate-400"></i>`;
+                if (typeof lucide !== 'undefined') lucide.createIcons();
+            }
+        }
+        function handleLogoUpload(event) {
+            const file = event.target && event.target.files ? event.target.files[0] : null;
+            if (!file) return;
+            if (!['image/jpeg', 'image/png'].includes(file.type)) {
+                showToast('Format logo harus JPG atau PNG!');
+                event.target.value = '';
+                return;
+            }
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const img = new Image();
+                img.onload = function() {
+                    const maxSize = 260;
+                    let w = img.width, h = img.height;
+                    if (w > maxSize || h > maxSize) {
+                        if (w >= h) { h = Math.round((h * maxSize) / w); w = maxSize; }
+                        else { w = Math.round((w * maxSize) / h); h = maxSize; }
+                    }
+                    const canvas = document.createElement('canvas');
+                    canvas.width = w; canvas.height = h;
+                    const ctx = canvas.getContext('2d');
+                    if (file.type === 'image/png') {
+                        ctx.clearRect(0, 0, w, h);
+                    } else {
+                        ctx.fillStyle = '#ffffff';
+                        ctx.fillRect(0, 0, w, h);
+                    }
+                    ctx.drawImage(img, 0, 0, w, h);
+                    const outType = file.type === 'image/png' ? 'image/png' : 'image/jpeg';
+                    const dataUrl = canvas.toDataURL(outType, 0.85);
+                    document.getElementById('set-logo').value = dataUrl;
+                    updateLogoPreview(dataUrl);
+                    showToast('Logo berhasil dipilih! Klik Simpan Pengaturan.');
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+        function clearLogo() {
+            const input = document.getElementById('set-logo');
+            const fileInput = document.getElementById('set-logo-file');
+            if (input) input.value = '';
+            if (fileInput) fileInput.value = '';
+            updateLogoPreview('');
+            showToast('Logo dihapus. Klik Simpan Pengaturan.');
         }
         function saveSettings() {
             state.settings.logo = (document.getElementById('set-logo')?.value || '').trim();
