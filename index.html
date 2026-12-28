@@ -934,23 +934,56 @@
         function getCashflowEventsForOrder(o) {
             const events = [];
             if (!o) return events;
-            const settledAmt = Math.max(0, Number(o.settlementAmount || 0));
-            if (settledAmt > 0 && o.settlementDateKey) {
-                const initialAmt = getOrderInitialPayment(o);
-                if (initialAmt > 0) {
-                    events.push({ dateKey: o.dateKey, cashierId: o.cashierId, cashierName: o.cashierName, amount: initialAmt, type: 'order' });
+            const total = Number(o.total || 0);
+            const paidCapped = Math.max(0, Math.min(Number(o.paid || 0), total));
+            let settledAmt = Math.max(0, Number(o.settlementAmount || 0));
+
+            // Kompatibilitas data lama: jika order Piutang/DP sudah lunas saat diambil tapi settlementAmount kosong,
+            // anggap pelunasan terjadi di settlementDateKey (atau dateKey jika belum ada).
+            if (settledAmt === 0 && (o.method === 'Piutang' || o.method === 'DP') && (o.settledOnPickup || (o.status === 'Diambil' && paidCapped >= total))) {
+                settledAmt = paidCapped;
+            }
+
+            if (settledAmt > 0) {
+                const settleDate = o.settlementDateKey || o.dateKey;
+                const settleCashierId = o.settlementById || o.cashierId;
+                const settleCashierName = o.settlementByName || o.cashierName;
+                const initialAmt = Math.max(0, paidCapped - settledAmt);
+
+                if (initialAmt > 0 && o.dateKey !== settleDate) {
+                    events.push({
+                        dateKey: o.dateKey,
+                        cashierId: o.cashierId,
+                        cashierName: o.cashierName,
+                        amount: initialAmt,
+                        type: 'order'
+                    });
+                    events.push({
+                        dateKey: settleDate,
+                        cashierId: settleCashierId,
+                        cashierName: settleCashierName,
+                        amount: settledAmt,
+                        type: 'settlement'
+                    });
+                } else {
+                    events.push({
+                        dateKey: settleDate,
+                        cashierId: settleCashierId,
+                        cashierName: settleCashierName,
+                        amount: initialAmt + settledAmt,
+                        type: initialAmt > 0 ? 'order_and_settlement' : 'settlement'
+                    });
                 }
-                events.push({
-                    dateKey: o.settlementDateKey,
-                    cashierId: o.settlementById || o.cashierId,
-                    cashierName: o.settlementByName || o.cashierName,
-                    amount: settledAmt,
-                    type: 'settlement'
-                });
             } else {
                 const val = getOmzetValue(o);
                 if (val > 0) {
-                    events.push({ dateKey: o.dateKey, cashierId: o.cashierId, cashierName: o.cashierName, amount: val, type: 'order' });
+                    events.push({
+                        dateKey: o.dateKey,
+                        cashierId: o.cashierId,
+                        cashierName: o.cashierName,
+                        amount: val,
+                        type: 'order'
+                    });
                 }
             }
             return events;
@@ -2036,7 +2069,10 @@
             const today = getTodayKey();
             const omzet = sumOmzetByFilter(ev => ev.dateKey === today && ev.cashierId === currentUser.id);
             const exp = state.expenses.filter(x => x.dateKey === today && x.userId === currentUser.id).reduce((s, x) => s + Number(x.amount || 0), 0);
-            const count = state.orders.filter(o => (o.dateKey === today && o.cashierId === currentUser.id) || (o.settlementDateKey === today && o.settlementById === currentUser.id)).length;
+            const count = state.orders.filter(o =>
+                getCashflowEventsForOrder(o).some(ev => ev.dateKey === today && ev.cashierId === currentUser.id) ||
+                (o.dateKey === today && o.cashierId === currentUser.id)
+            ).length;
             const cap = Number(currentUser.modal || 0);
             document.getElementById('cs-name').textContent = currentUser.name;
             document.getElementById('cs-date').textContent = today;
@@ -2145,7 +2181,11 @@
                     cardsEl.innerHTML = state.employees.map(emp => {
                         const empOmzet = sumOmzetByFilter(ev => ev.dateKey === today && ev.cashierId === emp.id);
                         const empExp = state.expenses.filter(x => x.dateKey === today && x.userId === emp.id).reduce((s, x) => s + Number(x.amount || 0), 0);
-                        const empCount = state.orders.filter(o => o.cashierId === emp.id || o.settlementById === emp.id).length;
+                        const empCount = state.orders.filter(o =>
+                            o.cashierId === emp.id ||
+                            o.settlementById === emp.id ||
+                            getCashflowEventsForOrder(o).some(ev => ev.cashierId === emp.id)
+                        ).length;
                         return `<button onclick="openEmployeeTrxModal('${emp.id}')" class="text-left p-3.5 rounded-xl border border-slate-200 hover:border-blue-400 hover:bg-blue-50/40 transition-all">
                             <div class="flex items-center justify-between gap-2">
                                 <span class="font-bold text-slate-800 text-xs truncate">${emp.name}</span>
