@@ -1724,14 +1724,11 @@
             };
             const matchCashier = id => reportCashierFilter === 'Semua' || id === reportCashierFilter;
 
-            const omzet = sumOmzetByFilter(ev => matchDate(ev.dateKey) && matchCashier(ev.cashierId));
             const exp = state.expenses.filter(x => matchDate(x.dateKey) && matchCashier(x.userId)).reduce((s, x) => s + Number(x.amount || 0), 0);
             const cap = state.employees.filter(e => matchCashier(e.id)).reduce((s, e) => s + Number(e.modal || 0), 0);
 
             document.getElementById('rep-capital').textContent = formatRp(cap);
-            document.getElementById('rep-omzet').textContent = formatRp(omzet);
             document.getElementById('rep-expense').textContent = formatRp(exp);
-            document.getElementById('rep-net').textContent = formatRp(omzet - exp);
 
             const container = document.getElementById('rep-grouped-container');
             if (!container) return;
@@ -1739,24 +1736,46 @@
                 const evs = getCashflowEventsForOrder(o);
                 return evs.some(ev => matchDate(ev.dateKey) && matchCashier(ev.cashierId)) || (matchDate(o.dateKey) && matchCashier(o.cashierId));
             });
-            if (!rows.length) {
+            const expRowsAll = state.expenses.filter(x => matchDate(x.dateKey) && matchCashier(x.userId));
+            const allDateKeys = new Set([
+                ...rows.map(o => o.dateKey || 'Lainnya'),
+                ...expRowsAll.map(x => x.dateKey || 'Lainnya')
+            ]);
+
+            if (!allDateKeys.size) {
+                document.getElementById('rep-omzet').textContent = formatRp(0);
+                document.getElementById('rep-net').textContent = formatRp(0 - exp);
                 container.innerHTML = `<div class="bg-white rounded-2xl p-10 text-center text-slate-400 text-sm border border-slate-200 shadow-sm">Tidak ada data pada periode ini.</div>`;
             } else {
                 const groups = {};
+                allDateKeys.forEach(dk => {
+                    const sampleOrder = rows.find(o => (o.dateKey || 'Lainnya') === dk);
+                    groups[dk] = { label: (sampleOrder && sampleOrder.dateLabel) || dk, items: [], expenses: [], totalMasuk: 0, totalExp: 0 };
+                });
                 rows.forEach(o => {
                     const dk = o.dateKey || 'Lainnya';
-                    if (!groups[dk]) groups[dk] = { label: o.dateLabel || dk, items: [], totalMasuk: 0 };
                     const masuk = getCashflowEventsForOrder(o)
-                        .filter(ev => matchDate(ev.dateKey) && matchCashier(ev.cashierId))
+                        .filter(ev => ev.dateKey === dk && matchCashier(ev.cashierId))
                         .reduce((s, ev) => s + Number(ev.amount || 0), 0);
                     groups[dk].items.push({ o, masuk });
                     groups[dk].totalMasuk += masuk;
                 });
+                expRowsAll.forEach(x => {
+                    const dk = x.dateKey || 'Lainnya';
+                    if (!groups[dk]) groups[dk] = { label: dk, items: [], expenses: [], totalMasuk: 0, totalExp: 0 };
+                    groups[dk].expenses.push(x);
+                    groups[dk].totalExp += Number(x.amount || 0);
+                });
+
+                const totalOmzetFiltered = Object.values(groups).reduce((s, g) => s + g.totalMasuk, 0);
+                document.getElementById('rep-omzet').textContent = formatRp(totalOmzetFiltered);
+                document.getElementById('rep-net').textContent = formatRp(totalOmzetFiltered - exp);
 
                 container.innerHTML = Object.keys(groups).sort().reverse().map(dateKey => {
                     const g = groups[dateKey];
                     const isCollapsed = Boolean(collapsedReportDates[dateKey]);
-                    const tableRows = g.items.map(({ o, masuk }) => `<tr>
+                    const netDate = g.totalMasuk - g.totalExp;
+                    const tableRows = g.items.length ? g.items.map(({ o, masuk }) => `<tr>
                         <td class="px-4 py-3 font-bold">${o.id}</td>
                         <td class="px-4 py-3">${o.dateKey} ${o.time || ''}</td>
                         <td class="px-4 py-3">${o.customer}</td>
@@ -1767,23 +1786,49 @@
                             <button onclick="reprintOrder('${o.id}')" class="text-blue-600 font-bold">Print</button>
                             ${(currentUser && currentUser.role === 'admin') ? `<button onclick="deleteOrder('${o.id}')" class="text-rose-500 hover:text-rose-700 font-bold">Hapus</button>` : ''}
                         </td>
-                    </tr>`).join('');
+                    </tr>`).join('') : `<tr><td colspan="7" class="px-4 py-4 text-center text-slate-400">Tidak ada transaksi pada tanggal ini.</td></tr>`;
+
+                    const dateExpSection = `<div class="border-t border-rose-100 bg-rose-50/40 px-4 py-3">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-[11px] font-extrabold text-rose-700 uppercase">Catatan Pengeluaran Tanggal Ini (${g.expenses.length} item)</span>
+                            <span class="text-[11px] font-extrabold text-rose-600">-${formatRp(g.totalExp)}</span>
+                        </div>
+                        ${g.expenses.length ? `<div class="divide-y divide-rose-100 bg-white rounded-xl border border-rose-200 overflow-hidden">${g.expenses.map(x => `
+                            <div class="px-3 py-2 flex items-center justify-between gap-2 text-xs">
+                                <div class="min-w-0">
+                                    <span class="font-bold text-slate-800">${x.desc}</span>
+                                    <span class="text-[10px] text-slate-500 ml-1.5">(${x.userName || '-'})</span>
+                                </div>
+                                <div class="flex items-center gap-3 shrink-0">
+                                    <span class="font-extrabold text-rose-600">${formatRp(x.amount)}</span>
+                                    ${(currentUser && currentUser.role === 'admin') ? `<button onclick="deleteExpense(${x.id})" class="text-rose-500 hover:text-rose-700 font-bold">Hapus</button>` : ''}
+                                </div>
+                            </div>`).join('')}</div>` : `<p class="text-[11px] text-slate-400">Tidak ada pengeluaran pada tanggal ini.</p>`}
+                    </div>`;
+
                     return `<div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-                        <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between cursor-pointer select-none hover:bg-slate-100 transition-colors" onclick="collapsedReportDates['${dateKey}']=!collapsedReportDates['${dateKey}'];renderReport()">
+                        <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 cursor-pointer select-none hover:bg-slate-100 transition-colors" onclick="collapsedReportDates['${dateKey}']=!collapsedReportDates['${dateKey}'];renderReport()">
                             <div class="flex items-center gap-2">
                                 <span class="text-slate-500 text-xs">${isCollapsed ? '▸' : '▾'}</span>
                                 <span class="text-xs font-extrabold text-slate-800">${g.label}</span>
                                 <span class="text-[11px] font-semibold text-slate-500">(${g.items.length} transaksi)</span>
                             </div>
-                            <span class="text-xs font-extrabold text-blue-600">${formatRp(g.totalMasuk)}</span>
+                            <div class="flex items-center gap-3 text-xs font-extrabold">
+                                <span class="text-blue-600">Omzet ${formatRp(g.totalMasuk)}</span>
+                                <span class="text-rose-600">Exp -${formatRp(g.totalExp)}</span>
+                                <span class="text-indigo-700">Bersih ${formatRp(netDate)}</span>
+                            </div>
                         </div>
-                        <div class="${isCollapsed ? 'hidden' : 'overflow-x-auto'}">
-                            <table class="w-full text-left text-xs">
-                                <thead class="bg-slate-50/70 text-slate-500 uppercase font-bold">
-                                    <tr><th class="px-4 py-3">No. Nota</th><th class="px-4 py-3">Tanggal</th><th class="px-4 py-3">Pelanggan</th><th class="px-4 py-3">Kasir &amp; Pelunasan</th><th class="px-4 py-3">Metode</th><th class="px-4 py-3">Total / Masuk Omzet</th><th class="px-4 py-3 text-right">Aksi</th></tr>
-                                </thead>
-                                <tbody class="divide-y divide-slate-100">${tableRows}</tbody>
-                            </table>
+                        <div class="${isCollapsed ? 'hidden' : ''}">
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-left text-xs">
+                                    <thead class="bg-slate-50/70 text-slate-500 uppercase font-bold">
+                                        <tr><th class="px-4 py-3">No. Nota</th><th class="px-4 py-3">Tanggal</th><th class="px-4 py-3">Pelanggan</th><th class="px-4 py-3">Kasir &amp; Pelunasan</th><th class="px-4 py-3">Metode</th><th class="px-4 py-3">Total / Masuk Omzet</th><th class="px-4 py-3 text-right">Aksi</th></tr>
+                                    </thead>
+                                    <tbody class="divide-y divide-slate-100">${tableRows}</tbody>
+                                </table>
+                            </div>
+                            ${dateExpSection}
                         </div>
                     </div>`;
                 }).join('');
