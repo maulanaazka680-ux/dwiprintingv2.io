@@ -44,6 +44,16 @@
                 margin: 0 !important;
                 padding: 0 !important;
             }
+            #print-frame-container img {
+                display: block !important;
+                visibility: visible !important;
+                opacity: 1 !important;
+                max-height: 18mm !important;
+                max-width: 44mm !important;
+                margin: 0 auto 2mm auto !important;
+                print-color-adjust: exact !important;
+                -webkit-print-color-adjust: exact !important;
+            }
         }
     </style>
 </head>
@@ -444,7 +454,22 @@
                 <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
                     <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-3">
                         <h3 class="font-bold text-slate-800 text-sm mb-2 flex items-center gap-2"><i data-lucide="store" class="w-4 h-4 text-blue-600"></i> Identitas &amp; Pengaturan Nota</h3>
-                        <div><label class="block text-xs font-semibold text-slate-600 mb-1">URL Logo Toko</label><input type="text" id="set-logo" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs"></div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Logo Toko (Upload JPG / PNG)</label>
+                            <div class="flex items-center gap-3">
+                                <div id="set-logo-preview" class="w-14 h-14 rounded-xl border border-slate-300 bg-slate-50 flex items-center justify-center overflow-hidden shrink-0">
+                                    <i data-lucide="image" class="w-5 h-5 text-slate-400"></i>
+                                </div>
+                                <div class="flex-1 space-y-1.5">
+                                    <input type="file" id="set-logo-file" accept="image/jpeg,image/png,.jpg,.jpeg,.png" onchange="handleLogoUpload(event)" class="block w-full text-xs text-slate-600 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100">
+                                    <div class="flex items-center gap-2">
+                                        <span class="text-[10px] text-slate-400">Otomatis dikompres agar ringan &amp; tampil di nota</span>
+                                        <button type="button" onclick="clearLogo()" class="text-[10px] font-bold text-rose-500 hover:underline">Hapus Logo</button>
+                                    </div>
+                                </div>
+                            </div>
+                            <input type="hidden" id="set-logo">
+                        </div>
                         <div><label class="block text-xs font-semibold text-slate-600 mb-1">Nama Toko</label><input type="text" id="set-name" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-bold"></div>
                         <div><label class="block text-xs font-semibold text-slate-600 mb-1">Alamat Toko</label><input type="text" id="set-address" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs"></div>
                         <div><label class="block text-xs font-semibold text-slate-600 mb-1">No. Tlp / WA</label><input type="text" id="set-phone" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs"></div>
@@ -1160,7 +1185,7 @@
                 : '';
             return `<div style="width:58mm;padding:2mm 2.5mm;box-sizing:border-box;font-family:'Courier New',Courier,monospace;font-size:10px;line-height:1.35;color:#000;background:#fff;">
                 <div style="text-align:center;">
-                    ${logoSrc ? `<img src="${logoSrc}" style="max-height:14mm;max-width:36mm;display:block;margin:0 auto 2mm auto;" onerror="this.style.display='none'">` : ''}
+                    ${logoSrc ? `<img src="${logoSrc}" alt="Logo" style="max-height:16mm;max-width:42mm;width:auto;height:auto;object-fit:contain;display:block;margin:0 auto 2mm auto;print-color-adjust:exact;-webkit-print-color-adjust:exact;" onerror="this.style.display='none'">` : ''}
                     <div style="font-size:12px;font-weight:bold;">${state.settings.name || 'DWI PRINTING'}</div>
                     <div style="font-size:8.5px;">${state.settings.address || ''}</div>
                     ${phone ? `<div style="font-size:8.5px;">Telp/WA: ${phone}</div>` : ''}
@@ -1188,57 +1213,91 @@
         }
         function showReceipt(o) { lastReceiptOrder = o; document.getElementById('receipt-content').innerHTML = buildReceiptInnerHTML(o); openModal('receipt-modal'); lucide.createIcons(); }
         function printReceipt58mm() {
-            const container = document.getElementById('print-frame-container');
-            const content = document.getElementById('receipt-content');
-            if (!container || !content) return window.print();
-            container.innerHTML = content.innerHTML;
-            container.classList.remove('hidden');
-            const cleanup = () => {
-                container.classList.add('hidden');
-                container.innerHTML = '';
-                window.removeEventListener('afterprint', cleanup);
-            };
-            window.addEventListener('afterprint', cleanup);
-            setTimeout(() => { window.print(); setTimeout(cleanup, 1200); }, 80);
+            const o = lastReceiptOrder;
+            if (!o) return showToast('Tidak ada nota yang dipilih.');
+            const frame = document.getElementById('print-frame-container');
+            if (!frame) return;
+            frame.innerHTML = buildReceiptInnerHTML(o);
+            frame.classList.remove('hidden');
+
+            const imgs = Array.from(frame.querySelectorAll('img'));
+            const waitImages = imgs.map(img => new Promise(resolve => {
+                if (!img.getAttribute('src')) return resolve();
+                if (img.complete && img.naturalWidth > 0) return resolve();
+                img.addEventListener('load', resolve, { once: true });
+                img.addEventListener('error', resolve, { once: true });
+                setTimeout(resolve, 1200);
+            }));
+
+            Promise.all(waitImages).then(() => {
+                const cleanup = () => {
+                    frame.classList.add('hidden');
+                    frame.innerHTML = '';
+                };
+                window.addEventListener('afterprint', cleanup, { once: true });
+                try {
+                    window.print();
+                } catch (e) {
+                    cleanup();
+                    showToast('Gagal membuka dialog print.');
+                }
+                setTimeout(cleanup, 3000);
+            });
         }
-        async function downloadReceiptJPG() {
-            const target = document.getElementById('receipt-content');
-            if (!target || !lastReceiptOrder) return showToast('Tidak ada nota yang dipilih.');
-            if (typeof html2canvas === 'undefined') return showToast('Library gambar belum siap, coba lagi.');
-            try {
-                showToast('Membuat gambar nota JPG...');
-                const canvas = await html2canvas(target, { scale: 3, backgroundColor: '#ffffff', useCORS: true });
-                const link = document.createElement('a');
-                link.download = `Nota-${lastReceiptOrder.id}.jpg`;
-                link.href = canvas.toDataURL('image/jpeg', 0.95);
-                link.click();
-                showToast('Nota JPG berhasil diunduh!');
-            } catch (err) {
-                showToast('Gagal mengunduh JPG: ' + (err.message || 'Error'));
-            }
-        }
-        function buildEscPosText(o) {
-            const W = 32, line = '-'.repeat(W) + '\n';
-            const lr = (left, right) => {
-                const l = String(left || ''), r = String(right || '');
-                return l + ' '.repeat(Math.max(1, W - l.length - r.length)) + r + '\n';
-            };
-            let t = '\x1B\x40\x1B\x61\x01' + (state.settings.name || 'DWI PRINTING').toUpperCase() + '\n';
-            if (state.settings.address) t += state.settings.address + '\n';
-            if (state.settings.phone) t += 'Telp/WA: ' + state.settings.phone + '\n';
-            t += '\x1B\x61\x00' + line;
-            t += `Nota  : ${o.id}\nTgl   : ${o.dateKey || ''} ${o.time || ''}\nOrder : ${o.cashierName || '-'}\n`;
-            if (o.settlementByName) t += `Lunas : ${o.settlementByName} (${o.settlementDateKey || ''})\n`;
-            t += `Plg   : ${o.customer || 'Umum'}\nBayar : ${o.method || 'Tunai'}\n` + line;
-            (o.items || []).forEach(i => { t += String(i.name || 'Item').slice(0, W) + '\n' + lr(`${i.qty} x ${formatRp(i.price)}`, formatRp(i.qty * i.price)); });
-            t += line;
-            if (Number(o.discount || 0) > 0) t += lr('Diskon', '-' + formatRp(o.discount));
-            const btTotal = Number(o.total || 0), btRawPaid = Number(o.paid || 0);
-            const btDisplayPaid = (o.method === 'Tunai' || o.method === 'QRIS') && btRawPaid < btTotal ? btTotal : btRawPaid;
-            t += lr('TOTAL', formatRp(btTotal)) + lr('Bayar', formatRp(btDisplayPaid)) + lr(btDisplayPaid < btTotal ? 'Sisa Tagihan' : 'Kembalian', formatRp(Math.abs(btDisplayPaid - btTotal)));
-            if ((o.note || '').trim()) t += line + 'Catatan: ' + o.note.trim() + '\n';
-            t += line + '\x1B\x61\x01' + (state.settings.footer || 'Terima kasih atas kepercayaan Anda!').trim() + '\n\n\n\n\x1B\x61\x00';
-            return t;
+        async function buildEscPosLogoBytes(logoSrc, maxWidth = 192) {
+            if (!logoSrc) return null;
+            return new Promise((resolve) => {
+                const img = new Image();
+                img.crossOrigin = 'anonymous';
+                img.onload = () => {
+                    try {
+                        let w = img.width;
+                        let h = img.height;
+                        if (w > maxWidth) {
+                            h = Math.round((h * maxWidth) / w);
+                            w = maxWidth;
+                        }
+                        const widthBytes = Math.ceil(w / 8);
+                        const canvas = document.createElement('canvas');
+                        canvas.width = widthBytes * 8;
+                        canvas.height = h;
+                        const ctx = canvas.getContext('2d');
+                        ctx.fillStyle = '#ffffff';
+                        ctx.fillRect(0, 0, canvas.width, canvas.height);
+                        const offsetX = Math.floor((canvas.width - w) / 2);
+                        ctx.drawImage(img, offsetX, 0, w, h);
+
+                        const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+                        // ESC @ (init), ESC a 1 (center), GS v 0 0 xL xH yL yH
+                        const header = [0x1B, 0x40, 0x1B, 0x61, 0x01, 0x1D, 0x76, 0x30, 0x00,
+                            widthBytes & 0xFF, (widthBytes >> 8) & 0xFF,
+                            h & 0xFF, (h >> 8) & 0xFF];
+                        const bytes = new Uint8Array(header.length + widthBytes * h + 1);
+                        bytes.set(header, 0);
+                        let p = header.length;
+                        for (let y = 0; y < h; y++) {
+                            for (let bx = 0; bx < widthBytes; bx++) {
+                                let b = 0;
+                                for (let bit = 0; bit < 8; bit++) {
+                                    const x = bx * 8 + bit;
+                                    const idx = (y * canvas.width + x) * 4;
+                                    const lum = 0.299 * imgData[idx] + 0.587 * imgData[idx + 1] + 0.114 * imgData[idx + 2];
+                                    if (imgData[idx + 3] > 128 && lum < 160) {
+                                        b |= (0x80 >> bit);
+                                    }
+                                }
+                                bytes[p++] = b;
+                            }
+                        }
+                        bytes[p] = 0x0A; // line feed setelah logo
+                        resolve(bytes);
+                    } catch (e) {
+                        resolve(null);
+                    }
+                };
+                img.onerror = () => resolve(null);
+                img.src = logoSrc;
+            });
         }
         async function printBluetooth55mm() {
             if (!lastReceiptOrder) return showToast('Tidak ada nota yang dipilih.');
@@ -1257,17 +1316,70 @@
                     }
                     if (!btCharacteristic) return showToast('Karakteristik tulis printer tidak ditemukan.');
                 }
-                const data = new TextEncoder().encode(buildEscPosText(lastReceiptOrder));
-                for (let i = 0; i < data.length; i += 100) {
-                    const chunk = data.slice(i, i + 100);
-                    if (btCharacteristic.properties.writeWithoutResponse) await btCharacteristic.writeValueWithoutResponse(chunk);
-                    else await btCharacteristic.writeValue(chunk);
-                    await new Promise(r => setTimeout(r, 30));
+                const sendBytes = async (arr) => {
+                    for (let i = 0; i < arr.length; i += 100) {
+                        const chunk = arr.slice(i, i + 100);
+                        if (btCharacteristic.properties.writeWithoutResponse) await btCharacteristic.writeValueWithoutResponse(chunk);
+                        else await btCharacteristic.writeValue(chunk);
+                        await new Promise(r => setTimeout(r, 45));
+                    }
+                };
+                // Cetak logo terlebih dahulu jika ada (gagal bitmap tidak membatalkan nota teks)
+                const logoSrc = (state.settings && state.settings.logo ? state.settings.logo : '').trim();
+                if (logoSrc) {
+                    try {
+                        const logoBytes = await buildEscPosLogoBytes(logoSrc, 192);
+                        if (logoBytes) await sendBytes(logoBytes);
+                    } catch (logoErr) {
+                        console.warn('Logo Bluetooth dilewati:', logoErr);
+                    }
                 }
+                const data = new TextEncoder().encode(buildEscPosText(lastReceiptOrder));
+                await sendBytes(data);
                 showToast('Nota berhasil dicetak ke Bluetooth!');
             } catch (err) {
+                btCharacteristic = null;
                 showToast('Gagal cetak Bluetooth: ' + (err.message || 'Dibatalkan'));
             }
+        }
+        function buildEscPosText(o) {
+            const padRight = (str, len) => String(str || '').slice(0, len).padEnd(len, ' ');
+            const padLeft = (str, len) => String(str || '').slice(0, len).padStart(len, ' ');
+            const line = '--------------------------------\n';
+            const total = Number(o.total || 0);
+            const rawPaid = Number(o.paid || 0);
+            const isInstantPaid = (o.method === 'Tunai' || o.method === 'QRIS') && rawPaid < total;
+            const displayPaid = isInstantPaid ? total : rawPaid;
+            let out = '\x1B\x40\x1B\x61\x01';
+            out += (state.settings.name || 'DWI PRINTING') + '\n';
+            if (state.settings.address) out += state.settings.address + '\n';
+            if (state.settings.phone) out += 'Telp/WA: ' + state.settings.phone + '\n';
+            out += '\x1B\x61\x00' + line;
+            out += `Nota : ${o.id}\n`;
+            out += `Tgl  : ${o.dateKey || ''} ${o.time || ''}\n`;
+            out += `Order: ${o.cashierName || '-'}\n`;
+            if (o.settlementByName) out += `Lunas: ${o.settlementByName}\n`;
+            out += `Plg  : ${o.customer || 'Umum'}\n`;
+            out += `Bayar: ${o.method || 'Tunai'}\n`;
+            out += line;
+            (o.items || []).forEach(i => {
+                out += `${i.name}\n`;
+                const left = `${i.qty} x ${formatRp(i.price)}`;
+                const right = formatRp(i.qty * i.price);
+                out += padRight(left, 18) + padLeft(right, 14) + '\n';
+            });
+            out += line;
+            if (Number(o.discount || 0) > 0) {
+                out += padRight('Diskon', 16) + padLeft('-' + formatRp(o.discount), 16) + '\n';
+            }
+            out += padRight('TOTAL', 16) + padLeft(formatRp(total), 16) + '\n';
+            out += padRight('Bayar', 16) + padLeft(formatRp(displayPaid), 16) + '\n';
+            const diffLabel = displayPaid < total ? 'Sisa Tagihan' : 'Kembalian';
+            out += padRight(diffLabel, 16) + padLeft(formatRp(Math.abs(displayPaid - total)), 16) + '\n';
+            if ((o.note || '').trim()) out += line + `Catatan: ${o.note}\n`;
+            out += line + '\x1B\x61\x01';
+            out += (state.settings.footer || 'Terima kasih atas kepercayaan Anda!') + '\n\n\n\x1D\x56\x41\x03';
+            return out;
         }
         function openEditCapitalModal() { if (!currentUser) return; document.getElementById('cap-input').value = currentUser.modal || 0; openModal('capital-modal'); }
         function saveCapital() {
@@ -1676,6 +1788,7 @@
             const s = state.settings || {};
             const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v || ''; };
             setVal('set-logo', s.logo);
+            updateLogoPreview(s.logo || '');
             setVal('set-name', s.name);
             setVal('set-address', s.address);
             setVal('set-phone', s.phone);
@@ -1700,6 +1813,62 @@
                         </div>
                     </div>`).join('');
             }
+        }
+        function updateLogoPreview(dataUrl) {
+            const box = document.getElementById('set-logo-preview');
+            if (!box) return;
+            if (dataUrl) {
+                box.innerHTML = `<img src="${dataUrl}" alt="Preview Logo" class="w-full h-full object-contain bg-white">`;
+            } else {
+                box.innerHTML = `<i data-lucide="image" class="w-5 h-5 text-slate-400"></i>`;
+                if (typeof lucide !== 'undefined') lucide.createIcons();
+            }
+        }
+        function handleLogoUpload(event) {
+            const file = event.target && event.target.files ? event.target.files[0] : null;
+            if (!file) return;
+            if (!['image/jpeg', 'image/png'].includes(file.type)) {
+                showToast('Format logo harus JPG atau PNG!');
+                event.target.value = '';
+                return;
+            }
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const img = new Image();
+                img.onload = function() {
+                    const maxSize = 260;
+                    let w = img.width, h = img.height;
+                    if (w > maxSize || h > maxSize) {
+                        if (w >= h) { h = Math.round((h * maxSize) / w); w = maxSize; }
+                        else { w = Math.round((w * maxSize) / h); h = maxSize; }
+                    }
+                    const canvas = document.createElement('canvas');
+                    canvas.width = w; canvas.height = h;
+                    const ctx = canvas.getContext('2d');
+                    if (file.type === 'image/png') {
+                        ctx.clearRect(0, 0, w, h);
+                    } else {
+                        ctx.fillStyle = '#ffffff';
+                        ctx.fillRect(0, 0, w, h);
+                    }
+                    ctx.drawImage(img, 0, 0, w, h);
+                    const outType = file.type === 'image/png' ? 'image/png' : 'image/jpeg';
+                    const dataUrl = canvas.toDataURL(outType, 0.85);
+                    document.getElementById('set-logo').value = dataUrl;
+                    updateLogoPreview(dataUrl);
+                    showToast('Logo berhasil dipilih! Klik Simpan Pengaturan.');
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+        function clearLogo() {
+            const input = document.getElementById('set-logo');
+            const fileInput = document.getElementById('set-logo-file');
+            if (input) input.value = '';
+            if (fileInput) fileInput.value = '';
+            updateLogoPreview('');
+            showToast('Logo dihapus. Klik Simpan Pengaturan.');
         }
         function saveSettings() {
             state.settings.logo = (document.getElementById('set-logo')?.value || '').trim();
