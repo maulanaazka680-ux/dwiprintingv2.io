@@ -433,6 +433,7 @@
                 </div>
 
                 <div id="rep-grouped-container" class="space-y-4"></div>
+                <div id="rep-expense-container" class="space-y-3"></div>
             </section>
 
             <!-- TAB 7: PENGATURAN TOKO -->
@@ -1603,29 +1604,54 @@
                     </div>
                 </div>`;
             }).join('');
-        }
 
-        function renderSettings() {
-            const s = state.settings || {};
-            if (document.getElementById('set-logo')) document.getElementById('set-logo').value = s.logo || '';
-            if (document.getElementById('set-name')) document.getElementById('set-name').value = s.name || 'DWI PRINTING';
-            if (document.getElementById('set-address')) document.getElementById('set-address').value = s.address || '';
-            if (document.getElementById('set-phone')) document.getElementById('set-phone').value = s.phone || '';
-            if (document.getElementById('set-footer')) document.getElementById('set-footer').value = s.footer || '';
-            if (document.getElementById('set-auto-bt')) document.getElementById('set-auto-bt').checked = Boolean(s.autoBluetooth);
-            if (document.getElementById('set-gas-url')) document.getElementById('set-gas-url').value = s.gasUrl || '';
-            if (document.getElementById('set-firebase-json')) {
-                document.getElementById('set-firebase-json').value = localStorage.getItem('dwi_printing_firebase_config') || '';
-            }
-            const empList = document.getElementById('emp-list');
-            if (empList) {
-                empList.innerHTML = state.employees.map(e => `<div class="px-3.5 py-2.5 flex items-center justify-between text-xs bg-white">
-                    <div><span class="font-bold text-slate-800">${e.name}</span> <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 uppercase">${e.role}</span><p class="text-[10px] text-slate-400">PIN: ${e.pin}</p></div>
-                    <div class="space-x-2">
-                        <button onclick="editEmployee('${e.id}')" class="text-blue-600 font-bold">Edit</button>
-                        ${e.id !== 'emp-admin' ? `<button onclick="deleteEmployee('${e.id}')" class="text-rose-500 font-bold">Hapus</button>` : ''}
-                    </div>
-                </div>`).join('');
+            const expContainer = document.getElementById('rep-expense-container');
+            if (expContainer) {
+                const expRows = state.expenses.filter(x => matchDate(x.dateKey) && matchCashier(x.userId));
+                const expTitle = reportCashierFilter === 'Semua'
+                    ? 'Catatan Pengeluaran (Semua Akun)'
+                    : `Catatan Pengeluaran (${(state.employees.find(e => e.id === reportCashierFilter) || {}).name || 'Akun'})`;
+                if (!expRows.length) {
+                    expContainer.innerHTML = `<div class="bg-white rounded-2xl border border-rose-200 shadow-sm overflow-hidden">
+                        <div class="px-4 py-3 bg-rose-50/70 border-b border-rose-200 flex items-center justify-between">
+                            <span class="text-xs font-extrabold text-rose-700">${expTitle}</span>
+                            <span class="text-xs font-extrabold text-rose-600">Rp 0</span>
+                        </div>
+                        <p class="px-4 py-6 text-center text-xs text-slate-400">Tidak ada catatan pengeluaran pada periode ini.</p>
+                    </div>`;
+                } else {
+                    const expTotal = expRows.reduce((s, x) => s + Number(x.amount || 0), 0);
+                    expContainer.innerHTML = `<div class="bg-white rounded-2xl border border-rose-200 shadow-sm overflow-hidden">
+                        <div class="px-4 py-3 bg-rose-50/70 border-b border-rose-200 flex items-center justify-between">
+                            <span class="text-xs font-extrabold text-rose-700">${expTitle} (${expRows.length} item)</span>
+                            <span class="text-xs font-extrabold text-rose-600">${formatRp(expTotal)}</span>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left text-xs">
+                                <thead class="bg-rose-50/40 text-rose-700 uppercase font-bold">
+                                    <tr>
+                                        <th class="px-4 py-2.5">Tanggal</th>
+                                        <th class="px-4 py-2.5">Akun</th>
+                                        <th class="px-4 py-2.5">Keterangan</th>
+                                        <th class="px-4 py-2.5 text-right">Nominal</th>
+                                        <th class="px-4 py-2.5 text-right">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-rose-100">
+                                    ${expRows.map(x => `<tr>
+                                        <td class="px-4 py-2.5 font-medium text-slate-600">${x.dateKey || '-'}</td>
+                                        <td class="px-4 py-2.5 font-semibold text-slate-700">${x.userName || '-'}</td>
+                                        <td class="px-4 py-2.5 font-bold text-slate-800">${x.desc}</td>
+                                        <td class="px-4 py-2.5 text-right font-extrabold text-rose-600">${formatRp(x.amount)}</td>
+                                        <td class="px-4 py-2.5 text-right">
+                                            ${(currentUser && currentUser.role === 'admin') ? `<button onclick="deleteExpense(${x.id})" class="text-rose-500 hover:text-rose-700 font-bold">Hapus</button>` : '-'}
+                                        </td>
+                                    </tr>`).join('')}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>`;
+                }
             }
         }
         function saveSettings() {
