@@ -1212,6 +1212,51 @@
             </div>`;
         }
         function showReceipt(o) { lastReceiptOrder = o; document.getElementById('receipt-content').innerHTML = buildReceiptInnerHTML(o); openModal('receipt-modal'); lucide.createIcons(); }
+        async function downloadReceiptJPG() {
+            const o = lastReceiptOrder;
+            if (!o) return showToast('Tidak ada nota yang dipilih.');
+            if (typeof html2canvas === 'undefined') return showToast('Library html2canvas belum dimuat.');
+
+            const tempWrap = document.createElement('div');
+            tempWrap.style.position = 'fixed';
+            tempWrap.style.left = '-9999px';
+            tempWrap.style.top = '0';
+            tempWrap.style.background = '#ffffff';
+            tempWrap.innerHTML = buildReceiptInnerHTML(o);
+            document.body.appendChild(tempWrap);
+
+            try {
+                const targetEl = tempWrap.firstElementChild || tempWrap;
+                const imgs = Array.from(targetEl.querySelectorAll('img'));
+                await Promise.all(imgs.map(img => new Promise(resolve => {
+                    if (!img.getAttribute('src')) return resolve();
+                    if (img.complete && img.naturalWidth > 0) return resolve();
+                    img.addEventListener('load', resolve, { once: true });
+                    img.addEventListener('error', resolve, { once: true });
+                    setTimeout(resolve, 1200);
+                })));
+
+                const canvas = await html2canvas(targetEl, {
+                    scale: 2,
+                    useCORS: true,
+                    allowTaint: true,
+                    backgroundColor: '#ffffff'
+                });
+
+                const link = document.createElement('a');
+                link.download = `Nota-${o.id || 'DWI'}.jpg`;
+                link.href = canvas.toDataURL('image/jpeg', 0.92);
+                document.body.appendChild(link);
+                link.click();
+                link.remove();
+                showToast('Nota JPG berhasil diunduh!');
+            } catch (err) {
+                console.error('Download JPG error:', err);
+                showToast('Gagal mengunduh nota JPG.');
+            } finally {
+                tempWrap.remove();
+            }
+        }
         function printReceipt58mm() {
             const o = lastReceiptOrder;
             if (!o) return showToast('Tidak ada nota yang dipilih.');
