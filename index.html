@@ -1317,33 +1317,82 @@
         function printReceipt58mm() {
             const o = lastReceiptOrder;
             if (!o) return showToast('Tidak ada nota yang dipilih.');
-            const frame = document.getElementById('print-frame-container');
-            if (!frame) return;
-            frame.innerHTML = buildReceiptInnerHTML(o);
-            frame.classList.remove('hidden');
 
-            const imgs = Array.from(frame.querySelectorAll('img'));
-            const waitImages = imgs.map(img => new Promise(resolve => {
-                if (!img.getAttribute('src')) return resolve();
-                if (img.complete && img.naturalWidth > 0) return resolve();
+            const printWin = window.open('', '_blank', 'width=360,height=600');
+            if (!printWin) {
+                // Fallback jika popup diblokir browser
+                const frame = document.getElementById('print-frame-container');
+                if (!frame) return;
+                frame.innerHTML = buildReceiptInnerHTML(o);
+                frame.classList.remove('hidden');
+                const imgs = Array.from(frame.querySelectorAll('img'));
+                Promise.all(imgs.map(img => new Promise(resolve => {
+                    if (!img.getAttribute('src') || (img.complete && img.naturalWidth > 0)) return resolve();
+                    img.addEventListener('load', resolve, { once: true });
+                    img.addEventListener('error', resolve, { once: true });
+                    setTimeout(resolve, 1200);
+                }))).then(() => {
+                    window.print();
+                    setTimeout(() => { frame.classList.add('hidden'); frame.innerHTML = ''; }, 1500);
+                });
+                return;
+            }
+
+            const receiptHtml = buildReceiptInnerHTML(o);
+            printWin.document.open();
+            printWin.document.write(`<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>Nota ${o.id || ''}</title>
+<style>
+  @page {
+    size: 58mm auto;
+    margin: 0mm;
+  }
+  * {
+    box-sizing: border-box;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 58mm;
+    background: #ffffff;
+    color: #000000;
+  }
+  body > div {
+    width: 54mm !important;
+    margin: 0 auto !important;
+    padding: 2mm 2mm 5mm 2mm !important;
+  }
+  img {
+    display: block !important;
+    max-height: 15mm !important;
+    max-width: 38mm !important;
+    width: auto !important;
+    height: auto !important;
+    margin: 0 auto 2mm auto !important;
+  }
+</style>
+</head>
+<body>${receiptHtml}</body>
+</html>`);
+            printWin.document.close();
+
+            const imgs = Array.from(printWin.document.images || []);
+            Promise.all(imgs.map(img => new Promise(resolve => {
+                if (!img.getAttribute('src') || (img.complete && img.naturalWidth > 0)) return resolve();
                 img.addEventListener('load', resolve, { once: true });
                 img.addEventListener('error', resolve, { once: true });
                 setTimeout(resolve, 1200);
-            }));
-
-            Promise.all(waitImages).then(() => {
-                const cleanup = () => {
-                    frame.classList.add('hidden');
-                    frame.innerHTML = '';
-                };
-                window.addEventListener('afterprint', cleanup, { once: true });
-                try {
-                    window.print();
-                } catch (e) {
-                    cleanup();
-                    showToast('Gagal membuka dialog print.');
-                }
-                setTimeout(cleanup, 3000);
+            }))).then(() => {
+                setTimeout(() => {
+                    printWin.focus();
+                    printWin.print();
+                    setTimeout(() => printWin.close(), 500);
+                }, 150);
             });
         }
         async function buildEscPosLogoBytes(logoSrc, maxWidth = 192) {
