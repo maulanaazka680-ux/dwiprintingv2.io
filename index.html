@@ -1373,6 +1373,22 @@
             }).join('');
         }
         function openPickupPayModalById(id) { const o = state.orders.find(x => x.id === id); if (o) openPickupPayModal(o); }
+        function filterOrderStatus(status) {
+            currentOrderFilter = status;
+            document.querySelectorAll('.order-filter-btn').forEach(btn => {
+                const isActive = btn.getAttribute('data-filter') === status;
+                if (isActive) {
+                    btn.className = status === 'Piutang'
+                        ? 'order-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-rose-600 text-white'
+                        : 'order-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-blue-600 text-white';
+                } else {
+                    btn.className = btn.getAttribute('data-filter') === 'Piutang'
+                        ? 'order-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-white border border-rose-200 text-rose-600'
+                        : 'order-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-white border border-slate-200 text-slate-600';
+                }
+            });
+            renderOrders();
+        }
         function renderOrders() {
             renderPiutangNotes();
             const q = document.getElementById('order-search').value.toLowerCase();
