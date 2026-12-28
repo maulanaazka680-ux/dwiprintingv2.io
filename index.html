@@ -987,7 +987,11 @@
                 setSyncStatus((typeof window.hasFirebaseRealtime === 'function' && window.hasFirebaseRealtime()) ? 'Real-Time Aktif' : 'Tersinkron Otomatis', 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100');
                 return true;
             }
-            if (res && res.ok) { pushStateToServer_(); return true; }
+            if (res && res.ok) {
+                // JANGAN auto-overwrite server dengan data kosong/lokal!
+                setSyncStatus('Server Kosong', 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100');
+                return true;
+            }
             setSyncStatus('Gagal Sinkron', 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100');
             return false;
         }
@@ -1088,7 +1092,10 @@
                         applyLoadedRemoteData_(res);
                     }
                     if (!silent) showToast('Tersinkron!');
-                } else { pushStateToServer_(); }
+                } else if (res && res.ok) {
+                    setSyncStatus('Server Kosong', 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100');
+                    if (!silent) showToast('Data di server masih kosong.');
+                }
             };
             if (isGasEnv()) {
                 google.script.run.withSuccessHandler(resStr => onResult(typeof resStr === 'string' ? JSON.parse(resStr) : resStr)).loadAppData();
@@ -1557,53 +1564,53 @@
             });
             if (!rows.length) {
                 container.innerHTML = `<div class="bg-white rounded-2xl p-10 text-center text-slate-400 text-sm border border-slate-200 shadow-sm">Tidak ada data pada periode ini.</div>`;
-                return;
-            }
-            const groups = {};
-            rows.forEach(o => {
-                const dk = o.dateKey || 'Lainnya';
-                if (!groups[dk]) groups[dk] = { label: o.dateLabel || dk, items: [], totalMasuk: 0 };
-                const masuk = getCashflowEventsForOrder(o)
-                    .filter(ev => matchDate(ev.dateKey) && matchCashier(ev.cashierId))
-                    .reduce((s, ev) => s + Number(ev.amount || 0), 0);
-                groups[dk].items.push({ o, masuk });
-                groups[dk].totalMasuk += masuk;
-            });
+            } else {
+                const groups = {};
+                rows.forEach(o => {
+                    const dk = o.dateKey || 'Lainnya';
+                    if (!groups[dk]) groups[dk] = { label: o.dateLabel || dk, items: [], totalMasuk: 0 };
+                    const masuk = getCashflowEventsForOrder(o)
+                        .filter(ev => matchDate(ev.dateKey) && matchCashier(ev.cashierId))
+                        .reduce((s, ev) => s + Number(ev.amount || 0), 0);
+                    groups[dk].items.push({ o, masuk });
+                    groups[dk].totalMasuk += masuk;
+                });
 
-            container.innerHTML = Object.keys(groups).sort().reverse().map(dateKey => {
-                const g = groups[dateKey];
-                const isCollapsed = Boolean(collapsedReportDates[dateKey]);
-                const tableRows = g.items.map(({ o, masuk }) => `<tr>
-                    <td class="px-4 py-3 font-bold">${o.id}</td>
-                    <td class="px-4 py-3">${o.dateKey} ${o.time || ''}</td>
-                    <td class="px-4 py-3">${o.customer}</td>
-                    <td class="px-4 py-3">Order: <b>${o.cashierName || '-'}</b>${o.settlementByName ? `<div class="text-[10px] text-emerald-700 font-bold">Lunas: ${o.settlementByName} (${o.settlementDateKey || ''})</div>` : ''}</td>
-                    <td class="px-4 py-3">${o.method}${o.settledOnPickup ? ' (Lunas)' : ''}</td>
-                    <td class="px-4 py-3 font-bold text-blue-600">${formatRp(masuk)}</td>
-                    <td class="px-4 py-3 text-right space-x-2">
-                        <button onclick="reprintOrder('${o.id}')" class="text-blue-600 font-bold">Print</button>
-                        ${(currentUser && currentUser.role === 'admin') ? `<button onclick="deleteOrder('${o.id}')" class="text-rose-500 hover:text-rose-700 font-bold">Hapus</button>` : ''}
-                    </td>
-                </tr>`).join('');
-                return `<div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-                    <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between cursor-pointer select-none hover:bg-slate-100 transition-colors" onclick="collapsedReportDates['${dateKey}']=!collapsedReportDates['${dateKey}'];renderReport()">
-                        <div class="flex items-center gap-2">
-                            <span class="text-slate-500 text-xs">${isCollapsed ? '▸' : '▾'}</span>
-                            <span class="text-xs font-extrabold text-slate-800">${g.label}</span>
-                            <span class="text-[11px] font-semibold text-slate-500">(${g.items.length} transaksi)</span>
+                container.innerHTML = Object.keys(groups).sort().reverse().map(dateKey => {
+                    const g = groups[dateKey];
+                    const isCollapsed = Boolean(collapsedReportDates[dateKey]);
+                    const tableRows = g.items.map(({ o, masuk }) => `<tr>
+                        <td class="px-4 py-3 font-bold">${o.id}</td>
+                        <td class="px-4 py-3">${o.dateKey} ${o.time || ''}</td>
+                        <td class="px-4 py-3">${o.customer}</td>
+                        <td class="px-4 py-3">Order: <b>${o.cashierName || '-'}</b>${o.settlementByName ? `<div class="text-[10px] text-emerald-700 font-bold">Lunas: ${o.settlementByName} (${o.settlementDateKey || ''})</div>` : ''}</td>
+                        <td class="px-4 py-3">${o.method}${o.settledOnPickup ? ' (Lunas)' : ''}</td>
+                        <td class="px-4 py-3 font-bold text-blue-600">${formatRp(masuk)}</td>
+                        <td class="px-4 py-3 text-right space-x-2">
+                            <button onclick="reprintOrder('${o.id}')" class="text-blue-600 font-bold">Print</button>
+                            ${(currentUser && currentUser.role === 'admin') ? `<button onclick="deleteOrder('${o.id}')" class="text-rose-500 hover:text-rose-700 font-bold">Hapus</button>` : ''}
+                        </td>
+                    </tr>`).join('');
+                    return `<div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                        <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between cursor-pointer select-none hover:bg-slate-100 transition-colors" onclick="collapsedReportDates['${dateKey}']=!collapsedReportDates['${dateKey}'];renderReport()">
+                            <div class="flex items-center gap-2">
+                                <span class="text-slate-500 text-xs">${isCollapsed ? '▸' : '▾'}</span>
+                                <span class="text-xs font-extrabold text-slate-800">${g.label}</span>
+                                <span class="text-[11px] font-semibold text-slate-500">(${g.items.length} transaksi)</span>
+                            </div>
+                            <span class="text-xs font-extrabold text-blue-600">${formatRp(g.totalMasuk)}</span>
                         </div>
-                        <span class="text-xs font-extrabold text-blue-600">${formatRp(g.totalMasuk)}</span>
-                    </div>
-                    <div class="${isCollapsed ? 'hidden' : 'overflow-x-auto'}">
-                        <table class="w-full text-left text-xs">
-                            <thead class="bg-slate-50/70 text-slate-500 uppercase font-bold">
-                                <tr><th class="px-4 py-3">No. Nota</th><th class="px-4 py-3">Tanggal</th><th class="px-4 py-3">Pelanggan</th><th class="px-4 py-3">Kasir &amp; Pelunasan</th><th class="px-4 py-3">Metode</th><th class="px-4 py-3">Total / Masuk Omzet</th><th class="px-4 py-3 text-right">Aksi</th></tr>
-                            </thead>
-                            <tbody class="divide-y divide-slate-100">${tableRows}</tbody>
-                        </table>
-                    </div>
-                </div>`;
-            }).join('');
+                        <div class="${isCollapsed ? 'hidden' : 'overflow-x-auto'}">
+                            <table class="w-full text-left text-xs">
+                                <thead class="bg-slate-50/70 text-slate-500 uppercase font-bold">
+                                    <tr><th class="px-4 py-3">No. Nota</th><th class="px-4 py-3">Tanggal</th><th class="px-4 py-3">Pelanggan</th><th class="px-4 py-3">Kasir &amp; Pelunasan</th><th class="px-4 py-3">Metode</th><th class="px-4 py-3">Total / Masuk Omzet</th><th class="px-4 py-3 text-right">Aksi</th></tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100">${tableRows}</tbody>
+                            </table>
+                        </div>
+                    </div>`;
+                }).join('');
+            }
 
             const expContainer = document.getElementById('rep-expense-container');
             if (expContainer) {
@@ -1621,6 +1628,13 @@
                     </div>`;
                 } else {
                     const expTotal = expRows.reduce((s, x) => s + Number(x.amount || 0), 0);
+                    const expTableRows = expRows.map(x => `<tr>
+                        <td class="px-4 py-2.5 text-slate-600">${x.dateKey || '-'}</td>
+                        <td class="px-4 py-2.5 font-semibold text-slate-700">${x.userName || '-'}</td>
+                        <td class="px-4 py-2.5 font-bold text-slate-800">${x.desc}</td>
+                        <td class="px-4 py-2.5 text-right font-extrabold text-rose-600">${formatRp(x.amount)}</td>
+                        <td class="px-4 py-2.5 text-right">${(currentUser && currentUser.role === 'admin') ? `<button onclick="deleteExpense(${x.id})" class="text-rose-500 hover:text-rose-700 font-bold">Hapus</button>` : '-'}</td>
+                    </tr>`).join('');
                     expContainer.innerHTML = `<div class="bg-white rounded-2xl border border-rose-200 shadow-sm overflow-hidden">
                         <div class="px-4 py-3 bg-rose-50/70 border-b border-rose-200 flex items-center justify-between">
                             <span class="text-xs font-extrabold text-rose-700">${expTitle} (${expRows.length} item)</span>
@@ -1629,29 +1643,42 @@
                         <div class="overflow-x-auto">
                             <table class="w-full text-left text-xs">
                                 <thead class="bg-rose-50/40 text-rose-700 uppercase font-bold">
-                                    <tr>
-                                        <th class="px-4 py-2.5">Tanggal</th>
-                                        <th class="px-4 py-2.5">Akun</th>
-                                        <th class="px-4 py-2.5">Keterangan</th>
-                                        <th class="px-4 py-2.5 text-right">Nominal</th>
-                                        <th class="px-4 py-2.5 text-right">Aksi</th>
-                                    </tr>
+                                    <tr><th class="px-4 py-2.5">Tanggal</th><th class="px-4 py-2.5">Akun</th><th class="px-4 py-2.5">Keterangan</th><th class="px-4 py-2.5 text-right">Nominal</th><th class="px-4 py-2.5 text-right">Aksi</th></tr>
                                 </thead>
-                                <tbody class="divide-y divide-rose-100">
-                                    ${expRows.map(x => `<tr>
-                                        <td class="px-4 py-2.5 font-medium text-slate-600">${x.dateKey || '-'}</td>
-                                        <td class="px-4 py-2.5 font-semibold text-slate-700">${x.userName || '-'}</td>
-                                        <td class="px-4 py-2.5 font-bold text-slate-800">${x.desc}</td>
-                                        <td class="px-4 py-2.5 text-right font-extrabold text-rose-600">${formatRp(x.amount)}</td>
-                                        <td class="px-4 py-2.5 text-right">
-                                            ${(currentUser && currentUser.role === 'admin') ? `<button onclick="deleteExpense(${x.id})" class="text-rose-500 hover:text-rose-700 font-bold">Hapus</button>` : '-'}
-                                        </td>
-                                    </tr>`).join('')}
-                                </tbody>
+                                <tbody class="divide-y divide-rose-100">${expTableRows}</tbody>
                             </table>
                         </div>
                     </div>`;
                 }
+            }
+        }
+        function renderSettings() {
+            const s = state.settings || {};
+            const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v || ''; };
+            setVal('set-logo', s.logo);
+            setVal('set-name', s.name);
+            setVal('set-address', s.address);
+            setVal('set-phone', s.phone);
+            setVal('set-footer', s.footer);
+            setVal('set-gas-url', s.gasUrl || localStorage.getItem('dwi_printing_gas_url') || '');
+            const autoBt = document.getElementById('set-auto-bt');
+            if (autoBt) autoBt.checked = Boolean(s.autoBluetooth);
+            const fbRaw = localStorage.getItem('dwi_printing_firebase_config') || '';
+            setVal('set-firebase-json', fbRaw);
+
+            const empList = document.getElementById('emp-list');
+            if (empList) {
+                empList.innerHTML = (state.employees || []).map(e => `
+                    <div class="px-4 py-2.5 flex items-center justify-between text-xs bg-white">
+                        <div>
+                            <p class="font-bold text-slate-800">${e.name} <span class="text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 ml-1">${e.role}</span></p>
+                            <p class="text-[10px] text-slate-400">PIN: ${e.pin} • Modal: ${formatRp(e.modal || 0)}</p>
+                        </div>
+                        <div class="flex gap-2">
+                            <button onclick="editEmployee('${e.id}')" class="text-blue-600 font-bold">Edit</button>
+                            ${e.id !== 'emp-admin' ? `<button onclick="deleteEmployee('${e.id}')" class="text-rose-500 font-bold">Hapus</button>` : ''}
+                        </div>
+                    </div>`).join('');
             }
         }
         function saveSettings() {
