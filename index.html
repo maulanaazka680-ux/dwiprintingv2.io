@@ -1200,8 +1200,8 @@
             const isInstantPaid = (o.method === 'Tunai' || o.method === 'QRIS') && rawPaid < total;
             const displayPaid = isInstantPaid ? total : rawPaid;
             const settlementLine = o.settlementByName
-                ? `<div>Tgl Ord : ${o.dateKey || ''} ${o.time || ''}</div><div>Lunas : <b>${o.settlementByName}</b> (${o.settlementDateKey || ''}${o.settlementTime ? ' ' + o.settlementTime : ''})</div>`
-                : `<div>Tgl Ord : ${o.dateKey || ''} ${o.time || ''}</div>`;
+                ? `<div>Lunas : <b>${o.settlementByName}</b> (${o.settlementDateKey || ''}${o.settlementTime ? ' ' + o.settlementTime : ''})</div>`
+                : '';
             const itemsHtml = o.items.map(i => `
                 <div style="margin-bottom:5px;">
                     <div style="font-weight:bold;">${i.name}</div>
@@ -1433,7 +1433,6 @@
             if (state.settings.phone) out += 'Telp/WA: ' + state.settings.phone + '\n';
             out += '\x1B\x61\x00' + line;
             out += `Nota : ${o.id}\n`;
-            out += `Ord  : ${o.dateKey || ''} ${o.time || ''}\n`;
             out += `Kasir: ${o.cashierName || '-'}\n`;
             if (o.settlementByName) out += `Lunas: ${o.settlementByName} (${o.settlementDateKey || ''})\n`;
             out += `Plg  : ${o.customer || 'Umum'}\n`;
