@@ -1228,27 +1228,27 @@
                 ? `<div>Lunas : <b>${o.settlementByName}</b> (${o.settlementDateKey || ''}${o.settlementTime ? ' ' + o.settlementTime : ''})</div>`
                 : '';
             const itemsHtml = o.items.map(i => `
-                <div style="margin-bottom:5px;">
-                    <div style="font-weight:bold;">${i.name}</div>
-                    <div style="display:flex;justify-content:space-between;">
-                        <span>${i.qty} x ${formatRp(i.price)}</span>
-                        <span>${formatRp(i.qty * i.price)}</span>
-                    </div>
-                </div>`).join('');
+                <tr>
+                    <td colspan="2" style="padding:2px 0 0 0;font-weight:bold;">${i.name}</td>
+                </tr>
+                <tr>
+                    <td style="padding:0 0 4px 0;text-align:left;">${i.qty} x ${formatRp(i.price)}</td>
+                    <td style="padding:0 0 4px 0;text-align:right;white-space:nowrap;">${formatRp(i.qty * i.price)}</td>
+                </tr>`).join('');
             const discHtml = Number(o.discount || 0) > 0
-                ? `<div style="display:flex;justify-content:space-between;"><span>Diskon</span><span>-${formatRp(o.discount)}</span></div>`
+                ? `<tr><td style="text-align:left;">Diskon</td><td style="text-align:right;white-space:nowrap;">-${formatRp(o.discount)}</td></tr>`
                 : '';
             const noteHtml = (o.note || '').trim()
                 ? `<div style="border-top:1px dashed #000;margin:6px 0;padding-top:4px;font-size:9px;"><b>Catatan:</b> ${o.note}</div>`
                 : '';
-            return `<div style="width:58mm;padding:2mm 2.5mm;box-sizing:border-box;font-family:'Courier New',Courier,monospace;font-size:10px;line-height:1.35;color:#000;background:#fff;">
+            return `<div style="width:54mm;padding:2mm 1.5mm;box-sizing:border-box;font-family:'Courier New',Courier,monospace;font-size:10px;line-height:1.35;color:#000;background:#fff;">
                 <div style="text-align:center;">
-                    ${logoSrc ? `<img src="${logoSrc}" alt="Logo" style="max-height:16mm;max-width:42mm;width:auto;height:auto;object-fit:contain;display:block;margin:0 auto 2mm auto;print-color-adjust:exact;-webkit-print-color-adjust:exact;" onerror="this.style.display='none'">` : ''}
+                    ${logoSrc ? `<img src="${logoSrc}" alt="Logo" style="max-height:16mm;max-width:40mm;width:auto;height:auto;object-fit:contain;display:block;margin:0 auto 2mm auto;print-color-adjust:exact;-webkit-print-color-adjust:exact;" onerror="this.style.display='none'">` : ''}
                     <div style="font-size:12px;font-weight:bold;">${state.settings.name || 'DWI PRINTING'}</div>
                     <div style="font-size:8.5px;">${state.settings.address || ''}</div>
                     ${phone ? `<div style="font-size:8.5px;">Telp/WA: ${phone}</div>` : ''}
                 </div>
-                <div style="border-top:1px dashed #000;margin:6px 0;"></div>
+                <div style="border-top:1px dashed #000;margin:5px 0;"></div>
                 <div style="font-size:9.5px;">
                     <div>Nota  : <b>${o.id}</b></div>
                     ${settlementLine}
@@ -1256,16 +1256,29 @@
                     <div>Plg   : ${o.customer || 'Umum'}</div>
                     <div>Bayar : <b>${o.method || 'Tunai'}</b></div>
                 </div>
-                <div style="border-top:1px dashed #000;margin:6px 0;"></div>
-                ${itemsHtml}
-                <div style="border-top:1px dashed #000;margin:6px 0;"></div>
-                ${discHtml}
-                <div style="display:flex;justify-content:space-between;font-weight:bold;font-size:11px;"><span>TOTAL</span><span>${formatRp(total)}</span></div>
-                <div style="display:flex;justify-content:space-between;"><span>Bayar</span><span>${formatRp(displayPaid)}</span></div>
-                <div style="display:flex;justify-content:space-between;font-weight:bold;"><span>${displayPaid < total ? 'Sisa Tagihan' : 'Kembalian'}</span><span>${formatRp(Math.abs(displayPaid - total))}</span></div>
+                <div style="border-top:1px dashed #000;margin:5px 0;"></div>
+                <table style="width:100%;border-collapse:collapse;font-size:9.5px;color:#000;">
+                    ${itemsHtml}
+                </table>
+                <div style="border-top:1px dashed #000;margin:5px 0;"></div>
+                <table style="width:100%;border-collapse:collapse;font-size:9.5px;color:#000;">
+                    ${discHtml}
+                    <tr style="font-weight:bold;font-size:11px;">
+                        <td style="text-align:left;padding:1px 0;">TOTAL</td>
+                        <td style="text-align:right;white-space:nowrap;padding:1px 0;">${formatRp(total)}</td>
+                    </tr>
+                    <tr>
+                        <td style="text-align:left;padding:1px 0;">Bayar</td>
+                        <td style="text-align:right;white-space:nowrap;padding:1px 0;">${formatRp(displayPaid)}</td>
+                    </tr>
+                    <tr style="font-weight:bold;">
+                        <td style="text-align:left;padding:1px 0;">${displayPaid < total ? 'Sisa Tagihan' : 'Kembalian'}</td>
+                        <td style="text-align:right;white-space:nowrap;padding:1px 0;">${formatRp(Math.abs(displayPaid - total))}</td>
+                    </tr>
+                </table>
                 ${noteHtml}
-                <div style="border-top:1px dashed #000;margin:6px 0 4px 0;"></div>
-                <div style="text-align:center;font-size:8.5px;white-space:pre-line;">${footer}</div>
+                <div style="border-top:1px dashed #000;margin:5px 0 4px 0;"></div>
+                <div style="text-align:center;font-size:8.5px;white-space:pre-line;word-wrap:break-word;">${footer}</div>
             </div>`;
         }
         function showReceipt(o) { lastReceiptOrder = o; document.getElementById('receipt-content').innerHTML = buildReceiptInnerHTML(o); openModal('receipt-modal'); lucide.createIcons(); }
