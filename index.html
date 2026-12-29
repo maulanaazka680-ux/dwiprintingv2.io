@@ -62,20 +62,21 @@
                 background: #ffffff !important;
             }
             #print-frame-container > div {
-                width: 52mm !important;
-                max-width: 52mm !important;
+                width: 54mm !important;
+                max-width: 54mm !important;
                 margin: 0 auto !important;
-                padding: 1mm 1.5mm 4mm 1.5mm !important;
+                padding: 1mm 1mm 2mm 1mm !important;
             }
             #print-frame-container img {
                 display: block !important;
                 visibility: visible !important;
                 opacity: 1 !important;
-                max-height: 15mm !important;
-                max-width: 38mm !important;
+                max-height: 11mm !important;
+                max-width: 34mm !important;
                 width: auto !important;
                 height: auto !important;
-                margin: 0 auto 2mm auto !important;
+                margin: 0 auto 1mm auto !important;
+                filter: contrast(1.45) grayscale(100%) !important;
                 print-color-adjust: exact !important;
                 -webkit-print-color-adjust: exact !important;
             }
@@ -950,12 +951,6 @@
             if (o.method === 'DP' || o.method === 'Piutang') return Math.min(Number(o.paid || 0), Number(o.total || 0));
             return 0;
         }
-        function getOrderInitialPayment(o) {
-            if (!o) return 0;
-            if (o.method === 'Tunai' || o.method === 'QRIS') return Number(o.total || 0);
-            const settled = Number(o.settlementAmount || 0);
-            return Math.max(0, Math.min(Number(o.paid || 0), Number(o.total || 0)) - settled);
-        }
         function getCashflowEventsForOrder(o) {
             const events = [];
             if (!o) return events;
@@ -963,8 +958,6 @@
             const paidCapped = Math.max(0, Math.min(Number(o.paid || 0), total));
             let settledAmt = Math.max(0, Number(o.settlementAmount || 0));
 
-            // Kompatibilitas data lama: jika order Piutang/DP sudah lunas saat diambil tapi settlementAmount kosong,
-            // anggap pelunasan terjadi di settlementDateKey (atau dateKey jika belum ada).
             if (settledAmt === 0 && (o.method === 'Piutang' || o.method === 'DP') && (o.settledOnPickup || (o.status === 'Diambil' && paidCapped >= total))) {
                 settledAmt = paidCapped;
             }
@@ -976,40 +969,14 @@
                 const initialAmt = Math.max(0, paidCapped - settledAmt);
 
                 if (initialAmt > 0 && o.dateKey !== settleDate) {
-                    events.push({
-                        dateKey: o.dateKey,
-                        cashierId: o.cashierId,
-                        cashierName: o.cashierName,
-                        amount: initialAmt,
-                        type: 'order'
-                    });
-                    events.push({
-                        dateKey: settleDate,
-                        cashierId: settleCashierId,
-                        cashierName: settleCashierName,
-                        amount: settledAmt,
-                        type: 'settlement'
-                    });
+                    events.push({ dateKey: o.dateKey, cashierId: o.cashierId, cashierName: o.cashierName, amount: initialAmt, type: 'order' });
+                    events.push({ dateKey: settleDate, cashierId: settleCashierId, cashierName: settleCashierName, amount: settledAmt, type: 'settlement' });
                 } else {
-                    events.push({
-                        dateKey: settleDate,
-                        cashierId: settleCashierId,
-                        cashierName: settleCashierName,
-                        amount: initialAmt + settledAmt,
-                        type: initialAmt > 0 ? 'order_and_settlement' : 'settlement'
-                    });
+                    events.push({ dateKey: settleDate, cashierId: settleCashierId, cashierName: settleCashierName, amount: initialAmt + settledAmt, type: initialAmt > 0 ? 'order_and_settlement' : 'settlement' });
                 }
             } else {
                 const val = getOmzetValue(o);
-                if (val > 0) {
-                    events.push({
-                        dateKey: o.dateKey,
-                        cashierId: o.cashierId,
-                        cashierName: o.cashierName,
-                        amount: val,
-                        type: 'order'
-                    });
-                }
+                if (val > 0) events.push({ dateKey: o.dateKey, cashierId: o.cashierId, cashierName: o.cashierName, amount: val, type: 'order' });
             }
             return events;
         }
@@ -1074,7 +1041,6 @@
                 return true;
             }
             if (res && res.ok) {
-                // JANGAN auto-overwrite server dengan data kosong/lokal!
                 setSyncStatus('Server Kosong', 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100');
                 return true;
             }
@@ -1219,66 +1185,64 @@
         function buildReceiptInnerHTML(o) {
             const logoSrc = (state.settings.logo || '').trim();
             const phone = (state.settings.phone || '').trim();
-            const footer = (state.settings.footer || 'Terima kasih atas kepercayaan Anda!').trim();
+            const footer = (state.settings.footer || 'Terima kasih!').trim();
             const total = Number(o.total || 0);
             const rawPaid = Number(o.paid || 0);
             const isInstantPaid = (o.method === 'Tunai' || o.method === 'QRIS') && rawPaid < total;
             const displayPaid = isInstantPaid ? total : rawPaid;
             const settlementLine = o.settlementByName
-                ? `<div>Lunas : <b>${o.settlementByName}</b> (${o.settlementDateKey || ''}${o.settlementTime ? ' ' + o.settlementTime : ''})</div>`
+                ? `<div>Lunas: <b>${o.settlementByName}</b> ${o.settlementDateKey || ''}</div>`
                 : '';
             const itemsHtml = o.items.map(i => `
                 <tr>
-                    <td colspan="2" style="padding:2px 0 0 0;font-weight:bold;">${i.name}</td>
+                    <td colspan="2" style="padding:1px 0 0 0;font-weight:900;">${i.name}</td>
                 </tr>
                 <tr>
-                    <td style="padding:0 0 4px 0;text-align:left;">${i.qty} x ${formatRp(i.price)}</td>
-                    <td style="padding:0 0 4px 0;text-align:right;white-space:nowrap;">${formatRp(i.qty * i.price)}</td>
+                    <td style="padding:0 0 2px 0;text-align:left;font-weight:700;">${i.qty} x ${formatRp(i.price)}</td>
+                    <td style="padding:0 0 2px 0;text-align:right;white-space:nowrap;font-weight:700;">${formatRp(i.qty * i.price)}</td>
                 </tr>`).join('');
             const discHtml = Number(o.discount || 0) > 0
-                ? `<tr><td style="text-align:left;">Diskon</td><td style="text-align:right;white-space:nowrap;">-${formatRp(o.discount)}</td></tr>`
+                ? `<tr><td style="text-align:left;font-weight:700;">Diskon</td><td style="text-align:right;white-space:nowrap;font-weight:700;">-${formatRp(o.discount)}</td></tr>`
                 : '';
             const noteHtml = (o.note || '').trim()
-                ? `<div style="border-top:1px dashed #000;margin:6px 0;padding-top:4px;font-size:9px;"><b>Catatan:</b> ${o.note}</div>`
+                ? `<div style="border-top:1px solid #000;margin:2px 0;padding-top:2px;font-size:8.5px;font-weight:700;">Cat: ${o.note}</div>`
                 : '';
-            return `<div style="width:54mm;padding:2mm 1.5mm;box-sizing:border-box;font-family:'Courier New',Courier,monospace;font-size:10px;line-height:1.35;color:#000;background:#fff;">
+            return `<div style="width:54mm;padding:1mm 1mm 2mm 1mm;box-sizing:border-box;font-family:'Arial Black','DejaVu Sans',sans-serif;font-size:9.5px;line-height:1.18;color:#000;background:#fff;-webkit-font-smoothing:none;">
                 <div style="text-align:center;">
-                    ${logoSrc ? `<img src="${logoSrc}" alt="Logo" style="max-height:16mm;max-width:40mm;width:auto;height:auto;object-fit:contain;display:block;margin:0 auto 2mm auto;print-color-adjust:exact;-webkit-print-color-adjust:exact;" onerror="this.style.display='none'">` : ''}
-                    <div style="font-size:12px;font-weight:bold;">${state.settings.name || 'DWI PRINTING'}</div>
-                    <div style="font-size:8.5px;">${state.settings.address || ''}</div>
-                    ${phone ? `<div style="font-size:8.5px;">Telp/WA: ${phone}</div>` : ''}
+                    ${logoSrc ? `<img src="${logoSrc}" alt="Logo" style="max-height:10mm;max-width:32mm;width:auto;height:auto;object-fit:contain;display:block;margin:0 auto 1mm auto;filter:contrast(1.5) grayscale(100%);print-color-adjust:exact;-webkit-print-color-adjust:exact;" onerror="this.style.display='none'">` : ''}
+                    <div style="font-size:11px;font-weight:900;letter-spacing:0.2px;">${state.settings.name || 'DWI PRINTING'}</div>
+                    <div style="font-size:8px;font-weight:700;">${state.settings.address || ''}</div>
+                    ${phone ? `<div style="font-size:8px;font-weight:700;">WA: ${phone}</div>` : ''}
                 </div>
-                <div style="border-top:1px dashed #000;margin:5px 0;"></div>
-                <div style="font-size:9.5px;">
-                    <div>Nota  : <b>${o.id}</b></div>
+                <div style="border-top:1px solid #000;margin:2.5px 0;"></div>
+                <div style="font-size:8.5px;font-weight:700;">
+                    <div>Nota : <b>${o.id}</b> | ${o.cashierName || '-'}</div>
                     ${settlementLine}
-                    <div>Order : ${o.cashierName || '-'}</div>
-                    <div>Plg   : ${o.customer || 'Umum'}</div>
-                    <div>Bayar : <b>${o.method || 'Tunai'}</b></div>
+                    <div>Plg  : ${o.customer || 'Umum'} | <b>${o.method || 'Tunai'}</b></div>
                 </div>
-                <div style="border-top:1px dashed #000;margin:5px 0;"></div>
-                <table style="width:100%;border-collapse:collapse;font-size:9.5px;color:#000;">
+                <div style="border-top:1px solid #000;margin:2.5px 0;"></div>
+                <table style="width:100%;border-collapse:collapse;font-size:8.8px;color:#000;">
                     ${itemsHtml}
                 </table>
-                <div style="border-top:1px dashed #000;margin:5px 0;"></div>
-                <table style="width:100%;border-collapse:collapse;font-size:9.5px;color:#000;">
+                <div style="border-top:1px solid #000;margin:2.5px 0;"></div>
+                <table style="width:100%;border-collapse:collapse;font-size:9px;color:#000;">
                     ${discHtml}
-                    <tr style="font-weight:bold;font-size:11px;">
-                        <td style="text-align:left;padding:1px 0;">TOTAL</td>
-                        <td style="text-align:right;white-space:nowrap;padding:1px 0;">${formatRp(total)}</td>
+                    <tr style="font-weight:900;font-size:10.5px;">
+                        <td style="text-align:left;padding:0.5px 0;">TOTAL</td>
+                        <td style="text-align:right;white-space:nowrap;padding:0.5px 0;">${formatRp(total)}</td>
                     </tr>
-                    <tr>
-                        <td style="text-align:left;padding:1px 0;">Bayar</td>
-                        <td style="text-align:right;white-space:nowrap;padding:1px 0;">${formatRp(displayPaid)}</td>
+                    <tr style="font-weight:700;">
+                        <td style="text-align:left;padding:0.5px 0;">Bayar</td>
+                        <td style="text-align:right;white-space:nowrap;padding:0.5px 0;">${formatRp(displayPaid)}</td>
                     </tr>
-                    <tr style="font-weight:bold;">
-                        <td style="text-align:left;padding:1px 0;">${displayPaid < total ? 'Sisa Tagihan' : 'Kembalian'}</td>
-                        <td style="text-align:right;white-space:nowrap;padding:1px 0;">${formatRp(Math.abs(displayPaid - total))}</td>
+                    <tr style="font-weight:900;">
+                        <td style="text-align:left;padding:0.5px 0;">${displayPaid < total ? 'Sisa' : 'Kembali'}</td>
+                        <td style="text-align:right;white-space:nowrap;padding:0.5px 0;">${formatRp(Math.abs(displayPaid - total))}</td>
                     </tr>
                 </table>
                 ${noteHtml}
-                <div style="border-top:1px dashed #000;margin:5px 0 4px 0;"></div>
-                <div style="text-align:center;font-size:8.5px;white-space:pre-line;word-wrap:break-word;">${footer}</div>
+                <div style="border-top:1px solid #000;margin:2.5px 0 2px 0;"></div>
+                <div style="text-align:center;font-size:8px;font-weight:700;white-space:pre-line;word-wrap:break-word;">${footer}</div>
             </div>`;
         }
         function showReceipt(o) { lastReceiptOrder = o; document.getElementById('receipt-content').innerHTML = buildReceiptInnerHTML(o); openModal('receipt-modal'); lucide.createIcons(); }
@@ -1306,13 +1270,7 @@
                     setTimeout(resolve, 1200);
                 })));
 
-                const canvas = await html2canvas(targetEl, {
-                    scale: 2,
-                    useCORS: true,
-                    allowTaint: true,
-                    backgroundColor: '#ffffff'
-                });
-
+                const canvas = await html2canvas(targetEl, { scale: 2, useCORS: true, allowTaint: true, backgroundColor: '#ffffff' });
                 const link = document.createElement('a');
                 link.download = `Nota-${o.id || 'DWI'}.jpg`;
                 link.href = canvas.toDataURL('image/jpeg', 0.92);
@@ -1333,7 +1291,6 @@
 
             const printWin = window.open('', '_blank', 'width=360,height=600');
             if (!printWin) {
-                // Fallback jika popup diblokir browser
                 const frame = document.getElementById('print-frame-container');
                 if (!frame) return;
                 frame.innerHTML = buildReceiptInnerHTML(o);
@@ -1359,35 +1316,11 @@
 <meta charset="UTF-8">
 <title>Nota ${o.id || ''}</title>
 <style>
-  @page {
-    size: 58mm auto;
-    margin: 0mm;
-  }
-  * {
-    box-sizing: border-box;
-    -webkit-print-color-adjust: exact !important;
-    print-color-adjust: exact !important;
-  }
-  html, body {
-    margin: 0;
-    padding: 0;
-    width: 58mm;
-    background: #ffffff;
-    color: #000000;
-  }
-  body > div {
-    width: 54mm !important;
-    margin: 0 auto !important;
-    padding: 2mm 2mm 5mm 2mm !important;
-  }
-  img {
-    display: block !important;
-    max-height: 15mm !important;
-    max-width: 38mm !important;
-    width: auto !important;
-    height: auto !important;
-    margin: 0 auto 2mm auto !important;
-  }
+  @page { size: 58mm auto; margin: 0mm; }
+  * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+  html, body { margin: 0; padding: 0; width: 58mm; background: #ffffff; color: #000000; }
+  body > div { width: 54mm !important; margin: 0 auto !important; padding: 1mm 1mm 2mm 1mm !important; }
+  img { display: block !important; max-height: 11mm !important; max-width: 34mm !important; width: auto !important; height: auto !important; margin: 0 auto 1mm auto !important; filter: contrast(1.5) grayscale(100%) !important; }
 </style>
 </head>
 <body>${receiptHtml}</body>
@@ -1401,41 +1334,28 @@
                 img.addEventListener('error', resolve, { once: true });
                 setTimeout(resolve, 1200);
             }))).then(() => {
-                setTimeout(() => {
-                    printWin.focus();
-                    printWin.print();
-                    setTimeout(() => printWin.close(), 500);
-                }, 150);
+                setTimeout(() => { printWin.focus(); printWin.print(); setTimeout(() => printWin.close(), 500); }, 150);
             });
         }
-        async function buildEscPosLogoBytes(logoSrc, maxWidth = 192) {
+        async function buildEscPosLogoBytes(logoSrc, maxWidth = 176) {
             if (!logoSrc) return null;
             return new Promise((resolve) => {
                 const img = new Image();
                 img.crossOrigin = 'anonymous';
                 img.onload = () => {
                     try {
-                        let w = img.width;
-                        let h = img.height;
-                        if (w > maxWidth) {
-                            h = Math.round((h * maxWidth) / w);
-                            w = maxWidth;
-                        }
+                        let w = img.width, h = img.height;
+                        if (w > maxWidth) { h = Math.round((h * maxWidth) / w); w = maxWidth; }
                         const widthBytes = Math.ceil(w / 8);
                         const canvas = document.createElement('canvas');
-                        canvas.width = widthBytes * 8;
-                        canvas.height = h;
+                        canvas.width = widthBytes * 8; canvas.height = h;
                         const ctx = canvas.getContext('2d');
                         ctx.fillStyle = '#ffffff';
                         ctx.fillRect(0, 0, canvas.width, canvas.height);
-                        const offsetX = Math.floor((canvas.width - w) / 2);
-                        ctx.drawImage(img, offsetX, 0, w, h);
-
+                        ctx.drawImage(img, Math.floor((canvas.width - w) / 2), 0, w, h);
                         const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
-                        // ESC @ (init), ESC a 1 (center), GS v 0 0 xL xH yL yH
                         const header = [0x1B, 0x40, 0x1B, 0x61, 0x01, 0x1D, 0x76, 0x30, 0x00,
-                            widthBytes & 0xFF, (widthBytes >> 8) & 0xFF,
-                            h & 0xFF, (h >> 8) & 0xFF];
+                            widthBytes & 0xFF, (widthBytes >> 8) & 0xFF, h & 0xFF, (h >> 8) & 0xFF];
                         const bytes = new Uint8Array(header.length + widthBytes * h + 1);
                         bytes.set(header, 0);
                         let p = header.length;
@@ -1443,21 +1363,16 @@
                             for (let bx = 0; bx < widthBytes; bx++) {
                                 let b = 0;
                                 for (let bit = 0; bit < 8; bit++) {
-                                    const x = bx * 8 + bit;
-                                    const idx = (y * canvas.width + x) * 4;
+                                    const idx = (y * canvas.width + (bx * 8 + bit)) * 4;
                                     const lum = 0.299 * imgData[idx] + 0.587 * imgData[idx + 1] + 0.114 * imgData[idx + 2];
-                                    if (imgData[idx + 3] > 128 && lum < 160) {
-                                        b |= (0x80 >> bit);
-                                    }
+                                    if (imgData[idx + 3] > 128 && lum < 160) b |= (0x80 >> bit);
                                 }
                                 bytes[p++] = b;
                             }
                         }
-                        bytes[p] = 0x0A; // line feed setelah logo
+                        bytes[p] = 0x0A;
                         resolve(bytes);
-                    } catch (e) {
-                        resolve(null);
-                    }
+                    } catch (e) { resolve(null); }
                 };
                 img.onerror = () => resolve(null);
                 img.src = logoSrc;
@@ -1488,18 +1403,11 @@
                         await new Promise(r => setTimeout(r, 45));
                     }
                 };
-                // Cetak logo terlebih dahulu jika ada (gagal bitmap tidak membatalkan nota teks)
                 const logoSrc = (state.settings && state.settings.logo ? state.settings.logo : '').trim();
                 if (logoSrc) {
-                    try {
-                        const logoBytes = await buildEscPosLogoBytes(logoSrc, 192);
-                        if (logoBytes) await sendBytes(logoBytes);
-                    } catch (logoErr) {
-                        console.warn('Logo Bluetooth dilewati:', logoErr);
-                    }
+                    try { const logoBytes = await buildEscPosLogoBytes(logoSrc, 176); if (logoBytes) await sendBytes(logoBytes); } catch (e) {}
                 }
-                const data = new TextEncoder().encode(buildEscPosText(lastReceiptOrder));
-                await sendBytes(data);
+                await sendBytes(new TextEncoder().encode(buildEscPosText(lastReceiptOrder)));
                 showToast('Nota berhasil dicetak ke Bluetooth!');
             } catch (err) {
                 btCharacteristic = null;
@@ -1512,824 +1420,134 @@
             const line = '--------------------------------\n';
             const total = Number(o.total || 0);
             const rawPaid = Number(o.paid || 0);
-            const isInstantPaid = (o.method === 'Tunai' || o.method === 'QRIS') && rawPaid < total;
-            const displayPaid = isInstantPaid ? total : rawPaid;
-            let out = '\x1B\x40\x1B\x61\x01';
+            const displayPaid = ((o.method === 'Tunai' || o.method === 'QRIS') && rawPaid < total) ? total : rawPaid;
+            let out = '\x1B\x40\x1B\x45\x01\x1B\x61\x01';
             out += (state.settings.name || 'DWI PRINTING') + '\n';
             if (state.settings.address) out += state.settings.address + '\n';
-            if (state.settings.phone) out += 'Telp/WA: ' + state.settings.phone + '\n';
+            if (state.settings.phone) out += 'WA: ' + state.settings.phone + '\n';
             out += '\x1B\x61\x00' + line;
-            out += `Nota : ${o.id}\n`;
-            out += `Kasir: ${o.cashierName || '-'}\n`;
-            if (o.settlementByName) out += `Lunas: ${o.settlementByName} (${o.settlementDateKey || ''})\n`;
-            out += `Plg  : ${o.customer || 'Umum'}\n`;
-            out += `Bayar: ${o.method || 'Tunai'}\n`;
+            out += `Nota: ${o.id} | ${o.cashierName || '-'}\n`;
+            out += `Plg : ${o.customer || 'Umum'} | ${o.method || 'Tunai'}\n`;
             out += line;
             (o.items || []).forEach(i => {
                 out += `${i.name}\n`;
-                const left = `${i.qty} x ${formatRp(i.price)}`;
-                const right = formatRp(i.qty * i.price);
-                out += padRight(left, 18) + padLeft(right, 14) + '\n';
+                out += padRight(`${i.qty} x ${formatRp(i.price)}`, 18) + padLeft(formatRp(i.qty * i.price), 14) + '\n';
             });
             out += line;
-            if (Number(o.discount || 0) > 0) {
-                out += padRight('Diskon', 16) + padLeft('-' + formatRp(o.discount), 16) + '\n';
-            }
+            if (Number(o.discount || 0) > 0) out += padRight('Diskon', 16) + padLeft('-' + formatRp(o.discount), 16) + '\n';
             out += padRight('TOTAL', 16) + padLeft(formatRp(total), 16) + '\n';
             out += padRight('Bayar', 16) + padLeft(formatRp(displayPaid), 16) + '\n';
-            const diffLabel = displayPaid < total ? 'Sisa Tagihan' : 'Kembalian';
-            out += padRight(diffLabel, 16) + padLeft(formatRp(Math.abs(displayPaid - total)), 16) + '\n';
-            if ((o.note || '').trim()) out += line + `Catatan: ${o.note}\n`;
-            out += line + '\x1B\x61\x01';
-            out += (state.settings.footer || 'Terima kasih atas kepercayaan Anda!') + '\n\n\n\x1D\x56\x41\x03';
+            out += padRight(displayPaid < total ? 'Sisa' : 'Kembali', 16) + padLeft(formatRp(Math.abs(displayPaid - total)), 16) + '\n';
+            out += line + '\x1B\x61\x01' + (state.settings.footer || 'Terima kasih!') + '\n\n\x1D\x56\x41\x03';
             return out;
         }
         function openEditCapitalModal() { if (!currentUser) return; document.getElementById('cap-input').value = currentUser.modal || 0; openModal('capital-modal'); }
-        function saveCapital() {
-            const val = Math.max(0, parseFloat(document.getElementById('cap-input').value) || 0);
-            currentUser.modal = val;
-            const i = state.employees.findIndex(e => e.id === currentUser.id);
-            if (i >= 0) state.employees[i].modal = val;
-            saveState(); closeModal('capital-modal'); renderDashboard(); showToast('Modal awal diperbarui!');
-        }
-        function saveExpense() {
-            const desc = document.getElementById('exp-desc').value.trim(), amount = parseFloat(document.getElementById('exp-amount').value);
-            if (!desc || isNaN(amount) || amount <= 0) return showToast('Isi keterangan & nominal!');
-            state.expenses.unshift({ id: Date.now(), dateKey: getTodayKey(), desc, amount, userId: currentUser.id, userName: currentUser.name });
-            saveState(); document.getElementById('exp-desc').value = ''; document.getElementById('exp-amount').value = ''; closeModal('expense-modal'); renderDashboard(); showToast('Pengeluaran dicatat!');
-        }
+        function saveCapital() { const val = Math.max(0, parseFloat(document.getElementById('cap-input').value) || 0); currentUser.modal = val; const i = state.employees.findIndex(e => e.id === currentUser.id); if (i >= 0) state.employees[i].modal = val; saveState(); closeModal('capital-modal'); renderDashboard(); showToast('Modal awal diperbarui!'); }
+        function saveExpense() { const desc = document.getElementById('exp-desc').value.trim(), amount = parseFloat(document.getElementById('exp-amount').value); if (!desc || isNaN(amount) || amount <= 0) return showToast('Isi keterangan & nominal!'); state.expenses.unshift({ id: Date.now(), dateKey: getTodayKey(), desc, amount, userId: currentUser.id, userName: currentUser.name }); saveState(); document.getElementById('exp-desc').value = ''; document.getElementById('exp-amount').value = ''; closeModal('expense-modal'); renderDashboard(); showToast('Pengeluaran dicatat!'); }
         function deleteExpense(id) { state.expenses = state.expenses.filter(e => e.id !== id); saveState(); refreshAll(); }
-
-        function renderKasirProducts() {
-            const q = document.getElementById('kasir-search').value.toLowerCase();
-            document.getElementById('kasir-product-grid').innerHTML = state.products.filter(p => p.name.toLowerCase().includes(q) || p.cat.toLowerCase().includes(q)).map(p => `<button onclick="addProdToCart(${p.id})" class="bg-white border border-slate-200 hover:border-blue-400 rounded-2xl p-3.5 text-left flex flex-col justify-between"><div><span class="text-[10px] font-semibold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-md">${p.cat}</span><h4 class="text-xs font-bold text-slate-800 mt-2 line-clamp-2">${p.name}</h4></div><p class="text-sm font-extrabold text-blue-600 mt-3">${formatRp(p.price)} <span class="text-[10px] font-normal text-slate-400">/${p.unit}</span></p></button>`).join('');
-        }
+        function renderKasirProducts() { const q = document.getElementById('kasir-search').value.toLowerCase(); document.getElementById('kasir-product-grid').innerHTML = state.products.filter(p => p.name.toLowerCase().includes(q) || p.cat.toLowerCase().includes(q)).map(p => `<button onclick="addProdToCart(${p.id})" class="bg-white border border-slate-200 hover:border-blue-400 rounded-2xl p-3.5 text-left flex flex-col justify-between"><div><span class="text-[10px] font-semibold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-md">${p.cat}</span><h4 class="text-xs font-bold text-slate-800 mt-2 line-clamp-2">${p.name}</h4></div><p class="text-sm font-extrabold text-blue-600 mt-3">${formatRp(p.price)} <span class="text-[10px] font-normal text-slate-400">/${p.unit}</span></p></button>`).join(''); }
         function addProdToCart(id) { const p = state.products.find(x => x.id === id); if (!p) return; const ex = cart.find(c => c.id === id && !c.isCustom); if (ex) ex.qty += 1; else cart.push({ id: p.id, name: p.name, price: p.price, qty: 1, unit: p.unit, isCustom: false }); renderCart(); }
-        function calcBanner() {
-            const p = parseFloat(document.getElementById('bnr-p').value) || 0, l = parseFloat(document.getElementById('bnr-l').value) || 0, qty = Math.max(1, parseInt(document.getElementById('bnr-qty').value) || 1);
-            const priceM = parseFloat(document.getElementById('bnr-price-m').value) || 0, design = parseFloat(document.getElementById('bnr-design').value) || 0;
-            const rawArea = p * l, billArea = rawArea < 1 ? 1 : rawArea, unitRounded = Math.ceil(((billArea * priceM) + design) / 5000) * 5000;
-            document.getElementById('bnr-area-info').textContent = `${rawArea.toFixed(2)} m² × ${qty} pcs`;
-            document.getElementById('bnr-final-total').textContent = formatRp(unitRounded * qty);
-            return { unitRounded, qty };
-        }
+        function calcBanner() { const p = parseFloat(document.getElementById('bnr-p').value) || 0, l = parseFloat(document.getElementById('bnr-l').value) || 0, qty = Math.max(1, parseInt(document.getElementById('bnr-qty').value) || 1), priceM = parseFloat(document.getElementById('bnr-price-m').value) || 0, design = parseFloat(document.getElementById('bnr-design').value) || 0; const rawArea = p * l, billArea = rawArea < 1 ? 1 : rawArea, unitRounded = Math.ceil(((billArea * priceM) + design) / 5000) * 5000; document.getElementById('bnr-area-info').textContent = `${rawArea.toFixed(2)} m² × ${qty} pcs`; document.getElementById('bnr-final-total').textContent = formatRp(unitRounded * qty); return { unitRounded, qty }; }
         function addBannerToCart() { const r = calcBanner(); cart.push({ id: 'bnr-' + Date.now(), name: (document.getElementById('bnr-name').value.trim() || 'Cetak Banner') + ' (+ Desain)', price: r.unitRounded, qty: r.qty, unit: 'pcs', isCustom: true }); closeModal('banner-modal'); renderCart(); }
         function calcUndangan() { const total = Math.ceil(((parseInt(document.getElementById('und-qty').value) || 0) * (parseFloat(document.getElementById('und-price').value) || 0)) / 1000) * 1000; document.getElementById('und-final-total').textContent = formatRp(total); return total; }
         function addUndanganToCart() { cart.push({ id: 'und-' + Date.now(), name: document.getElementById('und-name').value.trim() || 'Cetak Undangan', price: calcUndangan(), qty: 1, unit: 'paket', isCustom: true }); closeModal('undangan-modal'); renderCart(); }
         function addManualToCart() { const name = document.getElementById('man-name').value.trim(), price = parseFloat(document.getElementById('man-price').value); if (!name || isNaN(price) || price <= 0) return; cart.push({ id: 'man-' + Date.now(), name, price, qty: 1, unit: 'item', isCustom: true }); document.getElementById('man-name').value = ''; document.getElementById('man-price').value = ''; closeModal('manual-modal'); renderCart(); }
         function setCartQty(idx, val) { const n = parseInt(val); if (isNaN(n) || n <= 0) cart.splice(idx, 1); else cart[idx].qty = n; renderCart(); }
         function clearCart() { cart = []; document.getElementById('cart-discount').value = 0; document.getElementById('cart-paid').value = 0; document.getElementById('cart-note').value = ''; renderCart(); }
-        function renderCart() {
-            const list = document.getElementById('cart-items-list');
-            document.getElementById('cart-badge').textContent = cart.reduce((s, c) => s + c.qty, 0);
-            list.innerHTML = cart.length === 0 ? `<p class="text-xs text-slate-400 text-center py-8">Keranjang kosong</p>` : cart.map((item, idx) => `<div class="flex items-center justify-between gap-2 p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs"><div class="min-w-0 flex-1"><p class="font-bold text-slate-800 truncate">${item.name}</p><p class="text-[11px] text-blue-600 font-semibold">${formatRp(item.price)} /${item.unit}</p></div><div class="flex items-center gap-1.5 shrink-0"><button onclick="setCartQty(${idx}, ${item.qty - 1})" class="w-6 h-6 bg-white border border-slate-300 rounded font-bold">-</button><input type="number" min="1" value="${item.qty}" onchange="setCartQty(${idx}, this.value)" class="w-10 text-center bg-white border border-slate-300 rounded py-0.5 font-bold"><button onclick="setCartQty(${idx}, ${item.qty + 1})" class="w-6 h-6 bg-white border border-slate-300 rounded font-bold">+</button></div></div>`).join('');
-            updateCartTotals();
-        }
+        function renderCart() { const list = document.getElementById('cart-items-list'); document.getElementById('cart-badge').textContent = cart.reduce((s, c) => s + c.qty, 0); list.innerHTML = cart.length === 0 ? `<p class="text-xs text-slate-400 text-center py-8">Keranjang kosong</p>` : cart.map((item, idx) => `<div class="flex items-center justify-between gap-2 p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs"><div class="min-w-0 flex-1"><p class="font-bold text-slate-800 truncate">${item.name}</p><p class="text-[11px] text-blue-600 font-semibold">${formatRp(item.price)} /${item.unit}</p></div><div class="flex items-center gap-1.5 shrink-0"><button onclick="setCartQty(${idx}, ${item.qty - 1})" class="w-6 h-6 bg-white border border-slate-300 rounded font-bold">-</button><input type="number" min="1" value="${item.qty}" onchange="setCartQty(${idx}, this.value)" class="w-10 text-center bg-white border border-slate-300 rounded py-0.5 font-bold"><button onclick="setCartQty(${idx}, ${item.qty + 1})" class="w-6 h-6 bg-white border border-slate-300 rounded font-bold">+</button></div></div>`).join(''); updateCartTotals(); }
         function getCartTotal() { return Math.max(0, cart.reduce((s, c) => s + c.price * c.qty, 0) - (Math.max(0, parseFloat(document.getElementById('cart-discount')?.value) || 0))); }
         function onMethodChange() { const m = document.getElementById('cart-method').value; if (m === 'Tunai' || m === 'QRIS') setExactCash(); else if (m === 'Piutang') { document.getElementById('cart-paid').value = 0; updateCartTotals(); } else updateCartTotals(); }
         function setExactCash() { document.getElementById('cart-paid').value = getCartTotal(); updateCartTotals(); }
-        function updateCartTotals() {
-            const total = getCartTotal(), paid = Math.max(0, parseFloat(document.getElementById('cart-paid')?.value) || 0), diff = paid - total;
-            document.getElementById('cart-total').textContent = formatRp(total);
-            document.getElementById('cart-change-label').textContent = diff < 0 ? 'Sisa Tagihan' : 'Kembalian';
-            document.getElementById('cart-change').textContent = formatRp(Math.abs(diff));
-            document.getElementById('btn-save-pay').disabled = cart.length === 0;
-        }
-        function generateInvoiceId() {
-            const now = new Date(), seq = String(state.invoiceSeq || 1).padStart(4, '0');
-            state.invoiceSeq = (state.invoiceSeq || 1) + 1;
-            return `DP-${String(now.getFullYear()).slice(-2)}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}-${seq}`;
-        }
-        function quickSaveCustomerFromCart() {
-            const name = document.getElementById('cart-customer').value.trim();
-            if (!name) return showToast('Ketik nama pelanggan terlebih dahulu!');
-            if (state.customers.some(c => c.name.toLowerCase() === name.toLowerCase())) return showToast('Pelanggan "' + name + '" sudah terdaftar.');
-            state.customers.push({ id: 'cust-' + Date.now(), name, phone: '-', addr: '-' });
-            saveState(); renderCustomersTable(); showToast('Pelanggan "' + name + '" disimpan!');
-        }
-        function saveAndPay() {
-            if (cart.length === 0) return;
-            const total = getCartTotal(), method = document.getElementById('cart-method').value;
-            let paid = Math.max(0, parseFloat(document.getElementById('cart-paid').value) || 0);
-            if ((method === 'Tunai' || method === 'QRIS') && paid <= 0) paid = total;
-            const now = new Date(), order = {
-                id: generateInvoiceId(), dateKey: getTodayKey(),
-                dateLabel: now.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }),
-                time: now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }),
-                customer: document.getElementById('cart-customer').value.trim() || 'Umum',
-                note: document.getElementById('cart-note').value.trim(),
-                cashierId: currentUser.id, cashierName: currentUser.name, items: JSON.parse(JSON.stringify(cart)),
-                discount: Math.max(0, parseFloat(document.getElementById('cart-discount').value) || 0),
-                total, paid, method, status: 'Antri'
-            };
-            state.orders.unshift(order); saveState(); clearCart(); document.getElementById('cart-customer').value = '';
-            refreshAll(); showReceipt(order);
-        }
-        function togglePiutangBox() {
-            isPiutangCollapsed = !isPiutangCollapsed;
-            const list = document.getElementById('piutang-list');
-            const icon = document.getElementById('piutang-toggle-icon');
-            if (list) list.classList.toggle('hidden', isPiutangCollapsed);
-            if (icon) icon.textContent = isPiutangCollapsed ? '▸' : '▾';
-        }
-        function renderPiutangNotes() {
-            const box = document.getElementById('piutang-summary-box'), list = document.getElementById('piutang-list'), badge = document.getElementById('piutang-total-badge');
-            const icon = document.getElementById('piutang-toggle-icon');
-            const unpaid = state.orders.filter(o => (o.method === 'Piutang' || o.method === 'DP') && Number(o.paid || 0) < Number(o.total || 0));
-            if (!unpaid.length) { box.classList.add('hidden'); return; }
-            const totalSisa = unpaid.reduce((s, o) => s + (Number(o.total || 0) - Number(o.paid || 0)), 0);
-            box.classList.remove('hidden');
-            badge.textContent = 'Total Sisa: ' + formatRp(totalSisa);
-            list.classList.toggle('hidden', isPiutangCollapsed);
-            if (icon) icon.textContent = isPiutangCollapsed ? '▸' : '▾';
-            list.innerHTML = unpaid.map(o => {
-                const sisa = Math.max(0, Number(o.total || 0) - Number(o.paid || 0));
-                return `<div class="bg-white border border-rose-200 rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs"><div><span class="font-extrabold text-slate-800">${o.id}</span> • <span class="font-bold text-blue-700">${o.customer}</span><span class="ml-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-100 text-rose-700">${o.method} • ${o.status}</span><p class="text-[11px] text-slate-500">Total ${formatRp(o.total)} • Dibayar ${formatRp(o.paid)} • <b class="text-rose-600">Sisa ${formatRp(sisa)}</b></p></div><button onclick="openPickupPayModalById('${o.id}')" class="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-[11px] font-bold">Pelunasan</button></div>`;
-            }).join('');
-        }
+        function updateCartTotals() { const total = getCartTotal(), paid = Math.max(0, parseFloat(document.getElementById('cart-paid')?.value) || 0), diff = paid - total; document.getElementById('cart-total').textContent = formatRp(total); document.getElementById('cart-change-label').textContent = diff < 0 ? 'Sisa Tagihan' : 'Kembalian'; document.getElementById('cart-change').textContent = formatRp(Math.abs(diff)); document.getElementById('btn-save-pay').disabled = cart.length === 0; }
+        function generateInvoiceId() { const now = new Date(), seq = String(state.invoiceSeq || 1).padStart(4, '0'); state.invoiceSeq = (state.invoiceSeq || 1) + 1; return `DP-${String(now.getFullYear()).slice(-2)}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}-${seq}`; }
+        function quickSaveCustomerFromCart() { const name = document.getElementById('cart-customer').value.trim(); if (!name) return showToast('Ketik nama pelanggan terlebih dahulu!'); if (state.customers.some(c => c.name.toLowerCase() === name.toLowerCase())) return showToast('Pelanggan "' + name + '" sudah terdaftar.'); state.customers.push({ id: 'cust-' + Date.now(), name, phone: '-', addr: '-' }); saveState(); renderCustomersTable(); showToast('Pelanggan "' + name + '" disimpan!'); }
+        function saveAndPay() { if (cart.length === 0) return; const total = getCartTotal(), method = document.getElementById('cart-method').value; let paid = Math.max(0, parseFloat(document.getElementById('cart-paid').value) || 0); if ((method === 'Tunai' || method === 'QRIS') && paid <= 0) paid = total; const now = new Date(), order = { id: generateInvoiceId(), dateKey: getTodayKey(), dateLabel: now.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }), time: now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }), customer: document.getElementById('cart-customer').value.trim() || 'Umum', note: document.getElementById('cart-note').value.trim(), cashierId: currentUser.id, cashierName: currentUser.name, items: JSON.parse(JSON.stringify(cart)), discount: Math.max(0, parseFloat(document.getElementById('cart-discount').value) || 0), total, paid, method, status: 'Antri' }; state.orders.unshift(order); saveState(); clearCart(); document.getElementById('cart-customer').value = ''; refreshAll(); showReceipt(order); }
+        function togglePiutangBox() { isPiutangCollapsed = !isPiutangCollapsed; const list = document.getElementById('piutang-list'), icon = document.getElementById('piutang-toggle-icon'); if (list) list.classList.toggle('hidden', isPiutangCollapsed); if (icon) icon.textContent = isPiutangCollapsed ? '▸' : '▾'; }
+        function renderPiutangNotes() { const box = document.getElementById('piutang-summary-box'), list = document.getElementById('piutang-list'), badge = document.getElementById('piutang-total-badge'), icon = document.getElementById('piutang-toggle-icon'); const unpaid = state.orders.filter(o => (o.method === 'Piutang' || o.method === 'DP') && Number(o.paid || 0) < Number(o.total || 0)); if (!unpaid.length) { box.classList.add('hidden'); return; } const totalSisa = unpaid.reduce((s, o) => s + (Number(o.total || 0) - Number(o.paid || 0)), 0); box.classList.remove('hidden'); badge.textContent = 'Total Sisa: ' + formatRp(totalSisa); list.classList.toggle('hidden', isPiutangCollapsed); if (icon) icon.textContent = isPiutangCollapsed ? '▸' : '▾'; list.innerHTML = unpaid.map(o => { const sisa = Math.max(0, Number(o.total || 0) - Number(o.paid || 0)); return `<div class="bg-white border border-rose-200 rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs"><div><span class="font-extrabold text-slate-800">${o.id}</span> • <span class="font-bold text-blue-700">${o.customer}</span><span class="ml-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-100 text-rose-700">${o.method} • ${o.status}</span><p class="text-[11px] text-slate-500">Total ${formatRp(o.total)} • Dibayar ${formatRp(o.paid)} • <b class="text-rose-600">Sisa ${formatRp(sisa)}</b></p></div><button onclick="openPickupPayModalById('${o.id}')" class="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-[11px] font-bold">Pelunasan</button></div>`; }).join(''); }
         function openPickupPayModalById(id) { const o = state.orders.find(x => x.id === id); if (o) openPickupPayModal(o); }
-        function filterOrderStatus(status) {
-            currentOrderFilter = status;
-            document.querySelectorAll('.order-filter-btn').forEach(btn => {
-                const isActive = btn.getAttribute('data-filter') === status;
-                if (isActive) {
-                    btn.className = status === 'Piutang'
-                        ? 'order-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-rose-600 text-white'
-                        : 'order-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-blue-600 text-white';
-                } else {
-                    btn.className = btn.getAttribute('data-filter') === 'Piutang'
-                        ? 'order-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-white border border-rose-200 text-rose-600'
-                        : 'order-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-white border border-slate-200 text-slate-600';
-                }
-            });
-            renderOrders();
-        }
-        function renderOrders() {
-            renderPiutangNotes();
-            const q = document.getElementById('order-search').value.toLowerCase();
-            const filtered = state.orders.filter(o => {
-                if (currentOrderFilter !== 'Diambil' && o.status === 'Diambil') return false;
-                const matchFilter = currentOrderFilter === 'Semua' || (currentOrderFilter === 'Piutang' ? (o.method === 'Piutang' || o.method === 'DP') && Number(o.paid || 0) < Number(o.total || 0) : o.status === currentOrderFilter);
-                return matchFilter && (o.id.toLowerCase().includes(q) || o.customer.toLowerCase().includes(q));
-            });
-            const container = document.getElementById('orders-container');
-            if (!filtered.length) { container.innerHTML = `<div class="bg-white rounded-2xl p-10 text-center text-slate-400 text-sm">Tidak ada pesanan.</div>`; return; }
-            const groups = {};
-            filtered.forEach(o => { if (!groups[o.dateKey]) groups[o.dateKey] = { label: o.dateLabel || o.dateKey, items: [] }; groups[o.dateKey].items.push(o); });
-            container.innerHTML = Object.keys(groups).sort().reverse().map(dateKey => {
-                const g = groups[dateKey], isCollapsed = collapsedDates[dateKey];
-                return `<div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden"><div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between cursor-pointer" onclick="collapsedDates['${dateKey}']=!collapsedDates['${dateKey}'];renderOrders()"><span class="text-xs font-bold">${g.label} (${g.items.length})</span></div><div class="${isCollapsed ? 'hidden' : 'divide-y divide-slate-100'}">${g.items.map(o => `<div class="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"><div><span class="text-xs font-extrabold">${o.id}</span> • <span class="text-xs font-bold text-blue-700">${o.customer}</span> • <span class="text-[10px] font-bold">${o.method}</span><p class="text-[11px] text-slate-500">${o.time} • Order: ${o.cashierName}${o.settlementByName ? ` • <b class="text-emerald-700">Lunas: ${o.settlementByName} (${o.settlementDateKey || ''})</b>` : ''}</p></div><div class="flex flex-wrap items-center gap-2"><span class="text-xs font-extrabold">${formatRp(o.total)}</span><select onchange="updateOrderStatus('${o.id}', this.value)" class="px-2 py-1 border rounded-lg text-xs font-bold"><option value="Antri" ${o.status==='Antri'?'selected':''}>Antri</option><option value="Diproses" ${o.status==='Diproses'?'selected':''}>Diproses</option><option value="Selesai" ${o.status==='Selesai'?'selected':''}>Selesai</option><option value="Diambil" ${o.status==='Diambil'?'selected':''}>Diambil</option></select>${o.status!=='Diambil'?`<button onclick="updateOrderStatus('${o.id}','Diambil')" class="px-2.5 py-1 bg-emerald-600 text-white rounded-lg text-xs font-bold">Ambil</button>`:''}<button onclick="openEditOrderModal('${o.id}')" class="px-2.5 py-1 bg-amber-50 text-amber-700 rounded-lg text-xs font-bold">Edit</button><button onclick="reprintOrder('${o.id}')" class="px-2.5 py-1 bg-blue-50 text-blue-700 rounded-lg text-xs font-bold">Print</button>${(currentUser && currentUser.role === 'admin') ? `<button onclick="deleteOrder('${o.id}')" class="px-2.5 py-1 bg-rose-50 text-rose-600 rounded-lg text-xs font-bold">Hapus</button>` : ''}</div></div>`).join('')}</div></div>`;
-            }).join('');
-        }
-        function updateOrderStatus(id, st) {
-            const o = state.orders.find(x => x.id === id);
-            if (!o) return;
-            if (st === 'Diambil' && (o.method === 'DP' || o.method === 'Piutang') && Number(o.paid || 0) < Number(o.total || 0)) { openPickupPayModal(o); renderOrders(); return; }
-            o.status = st; saveState(); refreshAll();
-            if (st === 'Diambil') showToast(`Pesanan ${o.id} dipindahkan ke Laporan Penjualan!`);
-        }
-        function openPickupPayModal(o) {
-            const total = Number(o.total || 0), paidBefore = Number(o.paid || 0), remaining = Math.max(0, total - paidBefore);
-            document.getElementById('pp-order-id').value = o.id; document.getElementById('pp-id-label').textContent = o.id; document.getElementById('pp-cust-label').textContent = o.customer;
-            document.getElementById('pp-total').textContent = formatRp(total); document.getElementById('pp-paid-before').textContent = formatRp(paidBefore);
-            document.getElementById('pp-remaining').textContent = formatRp(remaining); document.getElementById('pp-pay-input').value = remaining;
-            calcPickupPayDiff(); openModal('pickup-pay-modal'); lucide.createIcons();
-        }
+        function filterOrderStatus(status) { currentOrderFilter = status; document.querySelectorAll('.order-filter-btn').forEach(btn => { const isActive = btn.getAttribute('data-filter') === status; if (isActive) btn.className = status === 'Piutang' ? 'order-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-rose-600 text-white' : 'order-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-blue-600 text-white'; else btn.className = btn.getAttribute('data-filter') === 'Piutang' ? 'order-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-white border border-rose-200 text-rose-600' : 'order-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-white border border-slate-200 text-slate-600'; }); renderOrders(); }
+        function renderOrders() { renderPiutangNotes(); const q = document.getElementById('order-search').value.toLowerCase(); const filtered = state.orders.filter(o => { if (currentOrderFilter !== 'Diambil' && o.status === 'Diambil') return false; const matchFilter = currentOrderFilter === 'Semua' || (currentOrderFilter === 'Piutang' ? (o.method === 'Piutang' || o.method === 'DP') && Number(o.paid || 0) < Number(o.total || 0) : o.status === currentOrderFilter); return matchFilter && (o.id.toLowerCase().includes(q) || o.customer.toLowerCase().includes(q)); }); const container = document.getElementById('orders-container'); if (!filtered.length) { container.innerHTML = `<div class="bg-white rounded-2xl p-10 text-center text-slate-400 text-sm">Tidak ada pesanan.</div>`; return; } const groups = {}; filtered.forEach(o => { if (!groups[o.dateKey]) groups[o.dateKey] = { label: o.dateLabel || o.dateKey, items: [] }; groups[o.dateKey].items.push(o); }); container.innerHTML = Object.keys(groups).sort().reverse().map(dateKey => { const g = groups[dateKey], isCollapsed = collapsedDates[dateKey]; return `<div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden"><div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between cursor-pointer" onclick="collapsedDates['${dateKey}']=!collapsedDates['${dateKey}'];renderOrders()"><span class="text-xs font-bold">${g.label} (${g.items.length})</span></div><div class="${isCollapsed ? 'hidden' : 'divide-y divide-slate-100'}">${g.items.map(o => `<div class="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"><div><span class="text-xs font-extrabold">${o.id}</span> • <span class="text-xs font-bold text-blue-700">${o.customer}</span> • <span class="text-[10px] font-bold">${o.method}</span><p class="text-[11px] text-slate-500">${o.time} • Order: ${o.cashierName}${o.settlementByName ? ` • <b class="text-emerald-700">Lunas: ${o.settlementByName} (${o.settlementDateKey || ''})</b>` : ''}</p></div><div class="flex flex-wrap items-center gap-2"><span class="text-xs font-extrabold">${formatRp(o.total)}</span><select onchange="updateOrderStatus('${o.id}', this.value)" class="px-2 py-1 border rounded-lg text-xs font-bold"><option value="Antri" ${o.status==='Antri'?'selected':''}>Antri</option><option value="Diproses" ${o.status==='Diproses'?'selected':''}>Diproses</option><option value="Selesai" ${o.status==='Selesai'?'selected':''}>Selesai</option><option value="Diambil" ${o.status==='Diambil'?'selected':''}>Diambil</option></select>${o.status!=='Diambil'?`<button onclick="updateOrderStatus('${o.id}','Diambil')" class="px-2.5 py-1 bg-emerald-600 text-white rounded-lg text-xs font-bold">Ambil</button>`:''}<button onclick="openEditOrderModal('${o.id}')" class="px-2.5 py-1 bg-amber-50 text-amber-700 rounded-lg text-xs font-bold">Edit</button><button onclick="reprintOrder('${o.id}')" class="px-2.5 py-1 bg-blue-50 text-blue-700 rounded-lg text-xs font-bold">Print</button>${(currentUser && currentUser.role === 'admin') ? `<button onclick="deleteOrder('${o.id}')" class="px-2.5 py-1 bg-rose-50 text-rose-600 rounded-lg text-xs font-bold">Hapus</button>` : ''}</div></div>`).join('')}</div></div>`; }).join(''); }
+        function updateOrderStatus(id, st) { const o = state.orders.find(x => x.id === id); if (!o) return; if (st === 'Diambil' && (o.method === 'DP' || o.method === 'Piutang') && Number(o.paid || 0) < Number(o.total || 0)) { openPickupPayModal(o); renderOrders(); return; } o.status = st; saveState(); refreshAll(); if (st === 'Diambil') showToast(`Pesanan ${o.id} dipindahkan ke Laporan Penjualan!`); }
+        function openPickupPayModal(o) { const total = Number(o.total || 0), paidBefore = Number(o.paid || 0), remaining = Math.max(0, total - paidBefore); document.getElementById('pp-order-id').value = o.id; document.getElementById('pp-id-label').textContent = o.id; document.getElementById('pp-cust-label').textContent = o.customer; document.getElementById('pp-total').textContent = formatRp(total); document.getElementById('pp-paid-before').textContent = formatRp(paidBefore); document.getElementById('pp-remaining').textContent = formatRp(remaining); document.getElementById('pp-pay-input').value = remaining; calcPickupPayDiff(); openModal('pickup-pay-modal'); lucide.createIcons(); }
         function closePickupPayModal() { closeModal('pickup-pay-modal'); renderOrders(); }
-        function calcPickupPayDiff() {
-            const o = state.orders.find(x => x.id === document.getElementById('pp-order-id').value); if (!o) return;
-            const remaining = Math.max(0, Number(o.total || 0) - Number(o.paid || 0)), payNow = Math.max(0, parseFloat(document.getElementById('pp-pay-input').value) || 0), diff = payNow - remaining;
-            document.getElementById('pp-diff-label').textContent = diff < 0 ? 'Masih Kurang' : 'Kembalian'; document.getElementById('pp-diff-value').textContent = formatRp(Math.abs(diff));
-        }
-        function confirmPickupPayment() {
-            const o = state.orders.find(x => x.id === document.getElementById('pp-order-id').value); if (!o) return;
-            const payNow = Math.max(0, parseFloat(document.getElementById('pp-pay-input').value) || 0);
-            const beforePaid = Number(o.paid || 0);
-            const total = Number(o.total || 0);
-            const added = Math.max(0, Math.min(total - beforePaid, payNow));
-            const now = new Date();
-            o.paid = Math.min(total, beforePaid + payNow);
-            o.status = 'Diambil';
-            if (added > 0) {
-                o.settlementDateKey = getTodayKey();
-                o.settlementTime = now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
-                o.settlementAmount = Number(o.settlementAmount || 0) + added;
-                o.settlementById = currentUser ? currentUser.id : o.cashierId;
-                o.settlementByName = currentUser ? currentUser.name : o.cashierName;
-            }
-            if (o.paid >= total) {
-                o.settledOnPickup = true;
-                showToast(`Lunas ${formatRp(added)} masuk omzet (${currentUser ? currentUser.name : '-'})!`);
-            } else {
-                o.settledOnPickup = false;
-                o.method = 'Piutang';
-                showToast(`Masuk omzet ${formatRp(added)}, sisa tercatat di Piutang!`);
-            }
-            saveState(); closeModal('pickup-pay-modal'); refreshAll(); showReceipt(o);
-        }
-        function openEditOrderModal(id) {
-            const o = state.orders.find(x => x.id === id); if (!o) return;
-            document.getElementById('eo-order-id').value = o.id; document.getElementById('eo-id-title').textContent = `(${o.id})`;
-            document.getElementById('eo-customer').value = o.customer || 'Umum'; document.getElementById('eo-method').value = o.method || 'Tunai';
-            document.getElementById('eo-note').value = o.note || ''; document.getElementById('eo-discount').value = Number(o.discount || 0); document.getElementById('eo-paid').value = Number(o.paid || 0);
-            const items = Array.isArray(o.items) && o.items.length ? o.items : [{ name: 'Item', qty: 1, price: Number(o.total || 0) }];
-            document.getElementById('eo-items-list').innerHTML = items.map(renderEditOrderItemRow_).join('');
-            recalcEditOrderTotal(); openModal('edit-order-modal'); lucide.createIcons();
-        }
-        function renderEditOrderItemRow_(item) {
-            const safeName = String(item.name || '').replace(/"/g, '&quot;');
-            return `<div class="eo-item-row grid grid-cols-12 gap-1.5 items-center"><input type="text" value="${safeName}" class="eo-item-name col-span-6 px-2.5 py-1.5 border rounded-lg text-xs"><input type="number" min="1" value="${Math.max(1, parseInt(item.qty, 10) || 1)}" oninput="recalcEditOrderTotal()" class="eo-item-qty col-span-2 px-2 py-1.5 border rounded-lg text-xs text-center font-bold"><input type="number" min="0" value="${Math.max(0, parseFloat(item.price) || 0)}" oninput="recalcEditOrderTotal()" class="eo-item-price col-span-3 px-2 py-1.5 border rounded-lg text-xs text-right font-bold"><button type="button" onclick="this.parentElement.remove();recalcEditOrderTotal();" class="col-span-1 text-rose-500 font-bold text-center">✕</button></div>`;
-        }
+        function calcPickupPayDiff() { const o = state.orders.find(x => x.id === document.getElementById('pp-order-id').value); if (!o) return; const remaining = Math.max(0, Number(o.total || 0) - Number(o.paid || 0)), payNow = Math.max(0, parseFloat(document.getElementById('pp-pay-input').value) || 0), diff = payNow - remaining; document.getElementById('pp-diff-label').textContent = diff < 0 ? 'Masih Kurang' : 'Kembalian'; document.getElementById('pp-diff-value').textContent = formatRp(Math.abs(diff)); }
+        function confirmPickupPayment() { const o = state.orders.find(x => x.id === document.getElementById('pp-order-id').value); if (!o) return; const payNow = Math.max(0, parseFloat(document.getElementById('pp-pay-input').value) || 0), beforePaid = Number(o.paid || 0), total = Number(o.total || 0), added = Math.max(0, Math.min(total - beforePaid, payNow)), now = new Date(); o.paid = Math.min(total, beforePaid + payNow); o.status = 'Diambil'; if (added > 0) { o.settlementDateKey = getTodayKey(); o.settlementTime = now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }); o.settlementAmount = Number(o.settlementAmount || 0) + added; o.settlementById = currentUser ? currentUser.id : o.cashierId; o.settlementByName = currentUser ? currentUser.name : o.cashierName; } if (o.paid >= total) { o.settledOnPickup = true; showToast(`Lunas ${formatRp(added)} masuk omzet (${currentUser ? currentUser.name : '-'})!`); } else { o.settledOnPickup = false; o.method = 'Piutang'; showToast(`Masuk omzet ${formatRp(added)}, sisa tercatat di Piutang!`); } saveState(); closeModal('pickup-pay-modal'); refreshAll(); showReceipt(o); }
+        function openEditOrderModal(id) { const o = state.orders.find(x => x.id === id); if (!o) return; document.getElementById('eo-order-id').value = o.id; document.getElementById('eo-id-title').textContent = `(${o.id})`; document.getElementById('eo-customer').value = o.customer || 'Umum'; document.getElementById('eo-method').value = o.method || 'Tunai'; document.getElementById('eo-note').value = o.note || ''; document.getElementById('eo-discount').value = Number(o.discount || 0); document.getElementById('eo-paid').value = Number(o.paid || 0); const items = Array.isArray(o.items) && o.items.length ? o.items : [{ name: 'Item', qty: 1, price: Number(o.total || 0) }]; document.getElementById('eo-items-list').innerHTML = items.map(renderEditOrderItemRow_).join(''); recalcEditOrderTotal(); openModal('edit-order-modal'); lucide.createIcons(); }
+        function renderEditOrderItemRow_(item) { const safeName = String(item.name || '').replace(/"/g, '&quot;'); return `<div class="eo-item-row grid grid-cols-12 gap-1.5 items-center"><input type="text" value="${safeName}" class="eo-item-name col-span-6 px-2.5 py-1.5 border rounded-lg text-xs"><input type="number" min="1" value="${Math.max(1, parseInt(item.qty, 10) || 1)}" oninput="recalcEditOrderTotal()" class="eo-item-qty col-span-2 px-2 py-1.5 border rounded-lg text-xs text-center font-bold"><input type="number" min="0" value="${Math.max(0, parseFloat(item.price) || 0)}" oninput="recalcEditOrderTotal()" class="eo-item-price col-span-3 px-2 py-1.5 border rounded-lg text-xs text-right font-bold"><button type="button" onclick="this.parentElement.remove();recalcEditOrderTotal();" class="col-span-1 text-rose-500 font-bold text-center">✕</button></div>`; }
         function addEditOrderItem() { document.getElementById('eo-items-list').insertAdjacentHTML('beforeend', renderEditOrderItemRow_({ name: '', qty: 1, price: 0 })); recalcEditOrderTotal(); }
-        function recalcEditOrderTotal() {
-            let subtotal = 0;
-            document.querySelectorAll('#eo-items-list .eo-item-row').forEach(row => { subtotal += (Math.max(1, parseInt(row.querySelector('.eo-item-qty')?.value, 10) || 1)) * (Math.max(0, parseFloat(row.querySelector('.eo-item-price')?.value) || 0)); });
-            const total = Math.max(0, subtotal - (Math.max(0, parseFloat(document.getElementById('eo-discount')?.value) || 0)));
-            document.getElementById('eo-total-preview').textContent = formatRp(total); return total;
-        }
-        function saveEditedOrder() {
-            const o = state.orders.find(x => x.id === document.getElementById('eo-order-id').value); if (!o) return;
-            const items = []; let subtotal = 0;
-            document.querySelectorAll('#eo-items-list .eo-item-row').forEach(row => {
-                const name = (row.querySelector('.eo-item-name')?.value || '').trim() || 'Item';
-                const qty = Math.max(1, parseInt(row.querySelector('.eo-item-qty')?.value, 10) || 1);
-                const price = Math.max(0, parseFloat(row.querySelector('.eo-item-price')?.value) || 0);
-                items.push({ name, qty, price, unit: 'pcs' }); subtotal += qty * price;
-            });
-            const discount = Math.max(0, parseFloat(document.getElementById('eo-discount').value) || 0), total = Math.max(0, subtotal - discount);
-            o.customer = document.getElementById('eo-customer').value.trim() || 'Umum'; o.method = document.getElementById('eo-method').value; o.note = document.getElementById('eo-note').value.trim();
-            o.items = items; o.discount = discount; o.total = total; o.paid = Math.max(0, parseFloat(document.getElementById('eo-paid').value) || 0);
-            saveState(); closeModal('edit-order-modal'); refreshAll(); showToast(`Pesanan ${o.id} diperbarui!`);
-        }
+        function recalcEditOrderTotal() { let subtotal = 0; document.querySelectorAll('#eo-items-list .eo-item-row').forEach(row => { subtotal += (Math.max(1, parseInt(row.querySelector('.eo-item-qty')?.value, 10) || 1)) * (Math.max(0, parseFloat(row.querySelector('.eo-item-price')?.value) || 0)); }); const total = Math.max(0, subtotal - (Math.max(0, parseFloat(document.getElementById('eo-discount')?.value) || 0))); document.getElementById('eo-total-preview').textContent = formatRp(total); return total; }
+        function saveEditedOrder() { const o = state.orders.find(x => x.id === document.getElementById('eo-order-id').value); if (!o) return; const items = []; let subtotal = 0; document.querySelectorAll('#eo-items-list .eo-item-row').forEach(row => { const name = (row.querySelector('.eo-item-name')?.value || '').trim() || 'Item', qty = Math.max(1, parseInt(row.querySelector('.eo-item-qty')?.value, 10) || 1), price = Math.max(0, parseFloat(row.querySelector('.eo-item-price')?.value) || 0); items.push({ name, qty, price, unit: 'pcs' }); subtotal += qty * price; }); const discount = Math.max(0, parseFloat(document.getElementById('eo-discount').value) || 0), total = Math.max(0, subtotal - discount); o.customer = document.getElementById('eo-customer').value.trim() || 'Umum'; o.method = document.getElementById('eo-method').value; o.note = document.getElementById('eo-note').value.trim(); o.items = items; o.discount = discount; o.total = total; o.paid = Math.max(0, parseFloat(document.getElementById('eo-paid').value) || 0); saveState(); closeModal('edit-order-modal'); refreshAll(); showToast(`Pesanan ${o.id} diperbarui!`); }
         function reprintOrder(id) { const o = state.orders.find(x => x.id === id); if (o) showReceipt(o); }
         function deleteOrder(id) { if (!currentUser || currentUser.role !== 'admin') return; state.orders = state.orders.filter(x => x.id !== id); saveState(); refreshAll(); showToast(`Pesanan ${id} dihapus.`); }
-
-        function renderCustomersTable() {
-            document.getElementById('customer-datalist').innerHTML = state.customers.map(c => `<option value="${c.name}">`).join('');
-            const q = (document.getElementById('cust-search')?.value || '').toLowerCase();
-            document.getElementById('cust-table-body').innerHTML = state.customers.filter(c => c.name.toLowerCase().includes(q)).map(c => `<tr><td class="px-4 py-3 font-bold">${c.name}</td><td class="px-4 py-3">${c.phone||'-'}</td><td class="px-4 py-3">${c.addr||'-'}</td><td class="px-4 py-3 text-right space-x-2"><button onclick="editCustomer('${c.id}')" class="text-blue-600 font-bold">Edit</button><button onclick="deleteCustomer('${c.id}')" class="text-rose-500 font-bold">Hapus</button></td></tr>`).join('');
-        }
-        function saveCustomer() {
-            const editId = document.getElementById('cust-edit-id').value, name = document.getElementById('cust-name').value.trim(); if (!name) return;
-            const phone = document.getElementById('cust-phone').value.trim() || '-', addr = document.getElementById('cust-addr').value.trim() || '-';
-            if (editId) { const i = state.customers.findIndex(c => c.id === editId); if (i >= 0) state.customers[i] = { id: editId, name, phone, addr }; }
-            else state.customers.push({ id: 'cust-' + Date.now(), name, phone, addr });
-            resetCustomerForm(); saveState(); renderCustomersTable();
-        }
+        function renderCustomersTable() { document.getElementById('customer-datalist').innerHTML = state.customers.map(c => `<option value="${c.name}">`).join(''); const q = (document.getElementById('cust-search')?.value || '').toLowerCase(); document.getElementById('cust-table-body').innerHTML = state.customers.filter(c => c.name.toLowerCase().includes(q)).map(c => `<tr><td class="px-4 py-3 font-bold">${c.name}</td><td class="px-4 py-3">${c.phone||'-'}</td><td class="px-4 py-3">${c.addr||'-'}</td><td class="px-4 py-3 text-right space-x-2"><button onclick="editCustomer('${c.id}')" class="text-blue-600 font-bold">Edit</button><button onclick="deleteCustomer('${c.id}')" class="text-rose-500 font-bold">Hapus</button></td></tr>`).join(''); }
+        function saveCustomer() { const editId = document.getElementById('cust-edit-id').value, name = document.getElementById('cust-name').value.trim(); if (!name) return; const phone = document.getElementById('cust-phone').value.trim() || '-', addr = document.getElementById('cust-addr').value.trim() || '-'; if (editId) { const i = state.customers.findIndex(c => c.id === editId); if (i >= 0) state.customers[i] = { id: editId, name, phone, addr }; } else state.customers.push({ id: 'cust-' + Date.now(), name, phone, addr }); resetCustomerForm(); saveState(); renderCustomersTable(); }
         function editCustomer(id) { const c = state.customers.find(x => x.id === id); if (!c) return; document.getElementById('cust-edit-id').value = c.id; document.getElementById('cust-name').value = c.name; document.getElementById('cust-phone').value = c.phone; document.getElementById('cust-addr').value = c.addr; document.getElementById('btn-cancel-cust').classList.remove('hidden'); }
         function resetCustomerForm() { document.getElementById('cust-edit-id').value = ''; document.getElementById('cust-name').value = ''; document.getElementById('cust-phone').value = ''; document.getElementById('cust-addr').value = ''; document.getElementById('btn-cancel-cust').classList.add('hidden'); }
         function deleteCustomer(id) { state.customers = state.customers.filter(c => c.id !== id); saveState(); renderCustomersTable(); }
-
-        function renderProductsTable() {
-            document.getElementById('total-prod-count').textContent = `${state.products.length} produk`;
-            document.getElementById('prod-table-body').innerHTML = state.products.map(p => `<tr><td class="px-4 py-3 font-bold">${p.name}</td><td class="px-4 py-3">${p.cat}</td><td class="px-4 py-3 font-bold text-blue-600">${formatRp(p.price)} /${p.unit}</td><td class="px-4 py-3 text-right space-x-2"><button onclick="editProduct(${p.id})" class="text-blue-600 font-bold">Edit</button><button onclick="deleteProduct(${p.id})" class="text-rose-500 font-bold">Hapus</button></td></tr>`).join('');
-        }
-        function saveProduct() {
-            const editId = document.getElementById('prod-edit-id').value, name = document.getElementById('prod-name').value.trim(), price = parseFloat(document.getElementById('prod-price').value);
-            if (!name || isNaN(price) || price <= 0) return;
-            const unit = document.getElementById('prod-unit').value.trim() || 'pcs', cat = document.getElementById('prod-cat').value;
-            if (editId) {
-                const i = state.products.findIndex(p => String(p.id) === String(editId));
-                if (i >= 0) state.products[i] = { id: state.products[i].id, name, price, unit, cat };
-            } else {
-                const maxId = state.products.reduce((m, p) => Math.max(m, Number(p.id) || 0), 0);
-                state.products.push({ id: maxId + 1, name, price, unit, cat });
-            }
-            resetProductForm(); saveState(); renderProductsTable(); renderKasirProducts(); showToast('Produk disimpan!');
-        }
-        function editProduct(id) {
-            const p = state.products.find(x => x.id === id); if (!p) return;
-            document.getElementById('prod-edit-id').value = p.id;
-            document.getElementById('prod-name').value = p.name;
-            document.getElementById('prod-price').value = p.price;
-            document.getElementById('prod-unit').value = p.unit;
-            document.getElementById('prod-cat').value = p.cat;
-            document.getElementById('btn-cancel-prod').classList.remove('hidden');
-        }
-        function resetProductForm() {
-            document.getElementById('prod-edit-id').value = '';
-            document.getElementById('prod-name').value = '';
-            document.getElementById('prod-price').value = '';
-            document.getElementById('prod-unit').value = 'pcs';
-            document.getElementById('btn-cancel-prod').classList.add('hidden');
-        }
+        function renderProductsTable() { document.getElementById('total-prod-count').textContent = `${state.products.length} produk`; document.getElementById('prod-table-body').innerHTML = state.products.map(p => `<tr><td class="px-4 py-3 font-bold">${p.name}</td><td class="px-4 py-3">${p.cat}</td><td class="px-4 py-3 font-bold text-blue-600">${formatRp(p.price)} /${p.unit}</td><td class="px-4 py-3 text-right space-x-2"><button onclick="editProduct(${p.id})" class="text-blue-600 font-bold">Edit</button><button onclick="deleteProduct(${p.id})" class="text-rose-500 font-bold">Hapus</button></td></tr>`).join(''); }
+        function saveProduct() { const editId = document.getElementById('prod-edit-id').value, name = document.getElementById('prod-name').value.trim(), price = parseFloat(document.getElementById('prod-price').value); if (!name || isNaN(price) || price <= 0) return; const unit = document.getElementById('prod-unit').value.trim() || 'pcs', cat = document.getElementById('prod-cat').value; if (editId) { const i = state.products.findIndex(p => String(p.id) === String(editId)); if (i >= 0) state.products[i] = { id: state.products[i].id, name, price, unit, cat }; } else { const maxId = state.products.reduce((m, p) => Math.max(m, Number(p.id) || 0), 0); state.products.push({ id: maxId + 1, name, price, unit, cat }); } resetProductForm(); saveState(); renderProductsTable(); renderKasirProducts(); showToast('Produk disimpan!'); }
+        function editProduct(id) { const p = state.products.find(x => x.id === id); if (!p) return; document.getElementById('prod-edit-id').value = p.id; document.getElementById('prod-name').value = p.name; document.getElementById('prod-price').value = p.price; document.getElementById('prod-unit').value = p.unit; document.getElementById('prod-cat').value = p.cat; document.getElementById('btn-cancel-prod').classList.remove('hidden'); }
+        function resetProductForm() { document.getElementById('prod-edit-id').value = ''; document.getElementById('prod-name').value = ''; document.getElementById('prod-price').value = ''; document.getElementById('prod-unit').value = 'pcs'; document.getElementById('btn-cancel-prod').classList.add('hidden'); }
         function deleteProduct(id) { state.products = state.products.filter(p => p.id !== id); saveState(); renderProductsTable(); renderKasirProducts(); }
-
-        function setReportPeriod(p) {
-            reportPeriod = p;
-            const customEl = document.getElementById('rep-custom-dates');
-            if (customEl) customEl.classList.toggle('hidden', p !== 'custom');
-            renderReport();
-        }
-        function renderCashierChips() {
-            const el = document.getElementById('rep-cashier-chips');
-            if (!el) return;
-            const q = (document.getElementById('rep-cashier-search')?.value || '').toLowerCase();
-            const emps = state.employees.filter(e => e.name.toLowerCase().includes(q));
-            const allBtn = `<button onclick="reportCashierFilter='Semua';renderReport()" class="px-2.5 py-1 rounded-lg text-[11px] font-bold ${reportCashierFilter==='Semua'?'bg-blue-600 text-white':'bg-slate-100 text-slate-600'}">Semua</button>`;
-            el.innerHTML = allBtn + emps.map(e => `<button onclick="reportCashierFilter='${e.id}';renderReport()" class="px-2.5 py-1 rounded-lg text-[11px] font-bold ${reportCashierFilter===e.id?'bg-blue-600 text-white':'bg-slate-100 text-slate-600'}">${e.name}</button>`).join('');
-        }
+        function setReportPeriod(p) { reportPeriod = p; const customEl = document.getElementById('rep-custom-dates'); if (customEl) customEl.classList.toggle('hidden', p !== 'custom'); renderReport(); }
+        function renderCashierChips() { const el = document.getElementById('rep-cashier-chips'); if (!el) return; const q = (document.getElementById('rep-cashier-search')?.value || '').toLowerCase(); const emps = state.employees.filter(e => e.name.toLowerCase().includes(q)); const allBtn = `<button onclick="reportCashierFilter='Semua';renderReport()" class="px-2.5 py-1 rounded-lg text-[11px] font-bold ${reportCashierFilter==='Semua'?'bg-blue-600 text-white':'bg-slate-100 text-slate-600'}">Semua</button>`; el.innerHTML = allBtn + emps.map(e => `<button onclick="reportCashierFilter='${e.id}';renderReport()" class="px-2.5 py-1 rounded-lg text-[11px] font-bold ${reportCashierFilter===e.id?'bg-blue-600 text-white':'bg-slate-100 text-slate-600'}">${e.name}</button>`).join(''); }
         function renderReport() {
             renderCashierChips();
-            const today = getTodayKey();
-            const monthKey = today.slice(0, 7);
-            const start = document.getElementById('rep-date-start')?.value || today;
-            const end = document.getElementById('rep-date-end')?.value || today;
-            const matchDate = dk => {
-                if (reportPeriod === 'harian') return dk === today;
-                if (reportPeriod === 'bulanan') return String(dk || '').startsWith(monthKey);
-                return dk >= start && dk <= end;
-            };
+            const today = getTodayKey(), monthKey = today.slice(0, 7), start = document.getElementById('rep-date-start')?.value || today, end = document.getElementById('rep-date-end')?.value || today;
+            const matchDate = dk => reportPeriod === 'harian' ? dk === today : (reportPeriod === 'bulanan' ? String(dk || '').startsWith(monthKey) : (dk >= start && dk <= end));
             const matchCashier = id => reportCashierFilter === 'Semua' || id === reportCashierFilter;
-
             const exp = state.expenses.filter(x => matchDate(x.dateKey) && matchCashier(x.userId)).reduce((s, x) => s + Number(x.amount || 0), 0);
             const cap = state.employees.filter(e => matchCashier(e.id)).reduce((s, e) => s + Number(e.modal || 0), 0);
-
             document.getElementById('rep-capital').textContent = formatRp(cap);
             document.getElementById('rep-expense').textContent = formatRp(exp);
-
-            const container = document.getElementById('rep-grouped-container');
-            if (!container) return;
-            const rows = state.orders.filter(o => {
-                const evs = getCashflowEventsForOrder(o);
-                return evs.some(ev => matchDate(ev.dateKey) && matchCashier(ev.cashierId)) || (matchDate(o.dateKey) && matchCashier(o.cashierId));
-            });
+            const container = document.getElementById('rep-grouped-container'); if (!container) return;
             const expRowsAll = state.expenses.filter(x => matchDate(x.dateKey) && matchCashier(x.userId));
             const groups = {};
-            const ensureGroup = (dk, label) => {
-                if (!groups[dk]) groups[dk] = { label: label || dk, items: [], expenses: [], totalMasuk: 0, totalExp: 0 };
-                return groups[dk];
-            };
-
-            // Kelompokkan arus kas berdasarkan tanggal event (order di dateKey, pelunasan di settlementDateKey)
+            const ensureGroup = (dk, label) => { if (!groups[dk]) groups[dk] = { label: label || dk, items: [], expenses: [], totalMasuk: 0, totalExp: 0 }; return groups[dk]; };
             state.orders.forEach(o => {
                 const evs = getCashflowEventsForOrder(o).filter(ev => matchDate(ev.dateKey) && matchCashier(ev.cashierId));
                 if (evs.length) {
                     const byDate = {};
-                    evs.forEach(ev => {
-                        const dk = ev.dateKey || o.dateKey || 'Lainnya';
-                        if (!byDate[dk]) byDate[dk] = { amount: 0, types: new Set(), evs: [] };
-                        byDate[dk].amount += Number(ev.amount || 0);
-                        byDate[dk].types.add(ev.type);
-                        byDate[dk].evs.push(ev);
-                    });
-                    Object.keys(byDate).forEach(dk => {
-                        const g = ensureGroup(dk, dk === o.dateKey ? (o.dateLabel || dk) : dk);
-                        const info = byDate[dk];
-                        const isOnlySettlement = info.types.size === 1 && info.types.has('settlement');
-                        g.items.push({ o, masuk: info.amount, isOnlySettlement, evs: info.evs });
-                        g.totalMasuk += info.amount;
-                    });
+                    evs.forEach(ev => { const dk = ev.dateKey || o.dateKey || 'Lainnya'; if (!byDate[dk]) byDate[dk] = { amount: 0, types: new Set() }; byDate[dk].amount += Number(ev.amount || 0); byDate[dk].types.add(ev.type); });
+                    Object.keys(byDate).forEach(dk => { const g = ensureGroup(dk, dk === o.dateKey ? (o.dateLabel || dk) : dk); const info = byDate[dk]; g.items.push({ o, masuk: info.amount, isOnlySettlement: info.types.size === 1 && info.types.has('settlement') }); g.totalMasuk += info.amount; });
                 } else if (matchDate(o.dateKey) && matchCashier(o.cashierId)) {
-                    const dk = o.dateKey || 'Lainnya';
-                    const g = ensureGroup(dk, o.dateLabel || dk);
-                    if (!g.items.some(row => row.o.id === o.id)) {
-                        g.items.push({ o, masuk: 0, isOnlySettlement: false, evs: [] });
-                    }
+                    const g = ensureGroup(o.dateKey || 'Lainnya', o.dateLabel || o.dateKey);
+                    if (!g.items.some(row => row.o.id === o.id)) g.items.push({ o, masuk: 0, isOnlySettlement: false });
                 }
             });
-
-            expRowsAll.forEach(x => {
-                const dk = x.dateKey || 'Lainnya';
-                const g = ensureGroup(dk, dk);
-                g.expenses.push(x);
-                g.totalExp += Number(x.amount || 0);
-            });
-
+            expRowsAll.forEach(x => { const g = ensureGroup(x.dateKey || 'Lainnya', x.dateKey); g.expenses.push(x); g.totalExp += Number(x.amount || 0); });
             const allDateKeys = Object.keys(groups);
             if (!allDateKeys.length) {
-                document.getElementById('rep-omzet').textContent = formatRp(0);
-                document.getElementById('rep-net').textContent = formatRp(0 - exp);
+                document.getElementById('rep-omzet').textContent = formatRp(0); document.getElementById('rep-net').textContent = formatRp(0 - exp);
                 container.innerHTML = `<div class="bg-white rounded-2xl p-10 text-center text-slate-400 text-sm border border-slate-200 shadow-sm">Tidak ada data pada periode ini.</div>`;
             } else {
                 const totalOmzetFiltered = Object.values(groups).reduce((s, g) => s + g.totalMasuk, 0);
-                document.getElementById('rep-omzet').textContent = formatRp(totalOmzetFiltered);
-                document.getElementById('rep-net').textContent = formatRp(totalOmzetFiltered - exp);
-
+                document.getElementById('rep-omzet').textContent = formatRp(totalOmzetFiltered); document.getElementById('rep-net').textContent = formatRp(totalOmzetFiltered - exp);
                 container.innerHTML = allDateKeys.sort().reverse().map(dateKey => {
-                    const g = groups[dateKey];
-                    const isCollapsed = Boolean(collapsedReportDates[dateKey]);
-                    const netDate = g.totalMasuk - g.totalExp;
-                    const tableRows = g.items.length ? g.items.map(({ o, masuk, isOnlySettlement }) => `<tr>
-                        <td class="px-4 py-3 font-bold">${o.id}</td>
-                        <td class="px-4 py-3">
-                            <div>Ord: ${o.dateKey} ${o.time || ''}</div>
-                            ${o.settlementDateKey ? `<div class="text-[10px] text-emerald-700 font-bold">Lunas: ${o.settlementDateKey} ${o.settlementTime || ''}</div>` : ''}
-                        </td>
-                        <td class="px-4 py-3">${o.customer}</td>
-                        <td class="px-4 py-3">
-                            ${isOnlySettlement ? `<span class="text-emerald-700 font-bold">Pelunasan: ${o.settlementByName || '-'}</span><div class="text-[10px] text-slate-500">Order: ${o.cashierName || '-'}</div>` : `Order: <b>${o.cashierName || '-'}</b>${o.settlementByName ? `<div class="text-[10px] text-emerald-700 font-bold">Lunas: ${o.settlementByName} (${o.settlementDateKey || ''})</div>` : ''}`}
-                        </td>
-                        <td class="px-4 py-3">${o.method}${o.settledOnPickup ? ' (Lunas)' : ''}</td>
-                        <td class="px-4 py-3 font-bold text-blue-600">${formatRp(masuk)}</td>
-                        <td class="px-4 py-3 text-right space-x-2">
-                            <button onclick="reprintOrder('${o.id}')" class="text-blue-600 font-bold">Print</button>
-                            ${(currentUser && currentUser.role === 'admin') ? `<button onclick="deleteOrder('${o.id}')" class="text-rose-500 hover:text-rose-700 font-bold">Hapus</button>` : ''}
-                        </td>
-                    </tr>`).join('') : `<tr><td colspan="7" class="px-4 py-4 text-center text-slate-400">Tidak ada transaksi pada tanggal ini.</td></tr>`;
-
-                    const dateExpSection = `<div class="border-t border-rose-100 bg-rose-50/40 px-4 py-3">
-                        <div class="flex items-center justify-between mb-2">
-                            <span class="text-[11px] font-extrabold text-rose-700 uppercase">Catatan Pengeluaran Tanggal Ini (${g.expenses.length} item)</span>
-                            <span class="text-[11px] font-extrabold text-rose-600">-${formatRp(g.totalExp)}</span>
-                        </div>
-                        ${g.expenses.length ? `<div class="divide-y divide-rose-100 bg-white rounded-xl border border-rose-200 overflow-hidden">${g.expenses.map(x => `
-                            <div class="px-3 py-2 flex items-center justify-between gap-2 text-xs">
-                                <div class="min-w-0">
-                                    <span class="font-bold text-slate-800">${x.desc}</span>
-                                    <span class="text-[10px] text-slate-500 ml-1.5">(${x.userName || '-'})</span>
-                                </div>
-                                <div class="flex items-center gap-3 shrink-0">
-                                    <span class="font-extrabold text-rose-600">${formatRp(x.amount)}</span>
-                                    ${(currentUser && currentUser.role === 'admin') ? `<button onclick="deleteExpense(${x.id})" class="text-rose-500 hover:text-rose-700 font-bold">Hapus</button>` : ''}
-                                </div>
-                            </div>`).join('')}</div>` : `<p class="text-[11px] text-slate-400">Tidak ada pengeluaran pada tanggal ini.</p>`}
-                    </div>`;
-
-                    return `<div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-                        <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 cursor-pointer select-none hover:bg-slate-100 transition-colors" onclick="collapsedReportDates['${dateKey}']=!collapsedReportDates['${dateKey}'];renderReport()">
-                            <div class="flex items-center gap-2">
-                                <span class="text-slate-500 text-xs">${isCollapsed ? '▸' : '▾'}</span>
-                                <span class="text-xs font-extrabold text-slate-800">${g.label}</span>
-                                <span class="text-[11px] font-semibold text-slate-500">(${g.items.length} transaksi)</span>
-                            </div>
-                            <div class="flex items-center gap-3 text-xs font-extrabold">
-                                <span class="text-blue-600">Omzet ${formatRp(g.totalMasuk)}</span>
-                                <span class="text-rose-600">Exp -${formatRp(g.totalExp)}</span>
-                                <span class="text-indigo-700">Bersih ${formatRp(netDate)}</span>
-                            </div>
-                        </div>
-                        <div class="${isCollapsed ? 'hidden' : ''}">
-                            <div class="overflow-x-auto">
-                                <table class="w-full text-left text-xs">
-                                    <thead class="bg-slate-50/70 text-slate-500 uppercase font-bold">
-                                        <tr><th class="px-4 py-3">No. Nota</th><th class="px-4 py-3">Tanggal</th><th class="px-4 py-3">Pelanggan</th><th class="px-4 py-3">Kasir &amp; Pelunasan</th><th class="px-4 py-3">Metode</th><th class="px-4 py-3">Total / Masuk Omzet</th><th class="px-4 py-3 text-right">Aksi</th></tr>
-                                    </thead>
-                                    <tbody class="divide-y divide-slate-100">${tableRows}</tbody>
-                                </table>
-                            </div>
-                            ${dateExpSection}
-                        </div>
-                    </div>`;
+                    const g = groups[dateKey], isCollapsed = Boolean(collapsedReportDates[dateKey]), netDate = g.totalMasuk - g.totalExp;
+                    const tableRows = g.items.length ? g.items.map(({ o, masuk, isOnlySettlement }) => `<tr><td class="px-4 py-3 font-bold">${o.id}</td><td class="px-4 py-3"><div>Ord: ${o.dateKey} ${o.time || ''}</div>${o.settlementDateKey ? `<div class="text-[10px] text-emerald-700 font-bold">Lunas: ${o.settlementDateKey} ${o.settlementTime || ''}</div>` : ''}</td><td class="px-4 py-3">${o.customer}</td><td class="px-4 py-3">${isOnlySettlement ? `<span class="text-emerald-700 font-bold">Pelunasan: ${o.settlementByName || '-'}</span>` : `Order: <b>${o.cashierName || '-'}</b>`}</td><td class="px-4 py-3">${o.method}</td><td class="px-4 py-3 font-bold text-blue-600">${formatRp(masuk)}</td><td class="px-4 py-3 text-right space-x-2"><button onclick="reprintOrder('${o.id}')" class="text-blue-600 font-bold">Print</button>${(currentUser && currentUser.role === 'admin') ? `<button onclick="deleteOrder('${o.id}')" class="text-rose-500 font-bold">Hapus</button>` : ''}</td></tr>`).join('') : `<tr><td colspan="7" class="px-4 py-4 text-center text-slate-400">Tidak ada transaksi pada tanggal ini.</td></tr>`;
+                    const dateExpSection = `<div class="border-t border-rose-100 bg-rose-50/40 px-4 py-3"><div class="flex items-center justify-between mb-2"><span class="text-[11px] font-extrabold text-rose-700 uppercase">Catatan Pengeluaran Tanggal Ini (${g.expenses.length} item)</span><span class="text-[11px] font-extrabold text-rose-600">-${formatRp(g.totalExp)}</span></div>${g.expenses.length ? `<div class="divide-y divide-rose-100 bg-white rounded-xl border border-rose-200 overflow-hidden">${g.expenses.map(x => `<div class="px-3 py-2 flex items-center justify-between gap-2 text-xs"><div><span class="font-bold text-slate-800">${x.desc}</span><span class="text-[10px] text-slate-500 ml-1.5">(${x.userName || '-'})</span></div><div class="flex items-center gap-3"><span class="font-extrabold text-rose-600">${formatRp(x.amount)}</span>${(currentUser && currentUser.role === 'admin') ? `<button onclick="deleteExpense(${x.id})" class="text-rose-500 font-bold">Hapus</button>` : ''}</div></div>`).join('')}</div>` : `<p class="text-[11px] text-slate-400">Tidak ada pengeluaran pada tanggal ini.</p>`}</div>`;
+                    return `<div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden"><div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 cursor-pointer" onclick="collapsedReportDates['${dateKey}']=!collapsedReportDates['${dateKey}'];renderReport()"><div class="flex items-center gap-2"><span class="text-slate-500 text-xs">${isCollapsed ? '▸' : '▾'}</span><span class="text-xs font-extrabold text-slate-800">${g.label}</span></div><div class="flex items-center gap-3 text-xs font-extrabold"><span class="text-blue-600">Omzet ${formatRp(g.totalMasuk)}</span><span class="text-rose-600">Exp -${formatRp(g.totalExp)}</span><span class="text-indigo-700">Bersih ${formatRp(netDate)}</span></div></div><div class="${isCollapsed ? 'hidden' : ''}"><div class="overflow-x-auto"><table class="w-full text-left text-xs"><thead class="bg-slate-50/70 text-slate-500 uppercase font-bold"><tr><th class="px-4 py-3">No. Nota</th><th class="px-4 py-3">Tanggal</th><th class="px-4 py-3">Pelanggan</th><th class="px-4 py-3">Kasir</th><th class="px-4 py-3">Metode</th><th class="px-4 py-3">Masuk Omzet</th><th class="px-4 py-3 text-right">Aksi</th></tr></thead><tbody class="divide-y divide-slate-100">${tableRows}</tbody></table></div>${dateExpSection}</div></div>`;
                 }).join('');
             }
-
-            const expContainer = document.getElementById('rep-expense-container');
-            if (expContainer) {
-                const expRows = state.expenses.filter(x => matchDate(x.dateKey) && matchCashier(x.userId));
-                const expTitle = reportCashierFilter === 'Semua'
-                    ? 'Catatan Pengeluaran (Semua Akun)'
-                    : `Catatan Pengeluaran (${(state.employees.find(e => e.id === reportCashierFilter) || {}).name || 'Akun'})`;
-                if (!expRows.length) {
-                    expContainer.innerHTML = `<div class="bg-white rounded-2xl border border-rose-200 shadow-sm overflow-hidden">
-                        <div class="px-4 py-3 bg-rose-50/70 border-b border-rose-200 flex items-center justify-between">
-                            <span class="text-xs font-extrabold text-rose-700">${expTitle}</span>
-                            <span class="text-xs font-extrabold text-rose-600">Rp 0</span>
-                        </div>
-                        <p class="px-4 py-6 text-center text-xs text-slate-400">Tidak ada catatan pengeluaran pada periode ini.</p>
-                    </div>`;
-                } else {
-                    const expTotal = expRows.reduce((s, x) => s + Number(x.amount || 0), 0);
-                    const expTableRows = expRows.map(x => `<tr>
-                        <td class="px-4 py-2.5 text-slate-600">${x.dateKey || '-'}</td>
-                        <td class="px-4 py-2.5 font-semibold text-slate-700">${x.userName || '-'}</td>
-                        <td class="px-4 py-2.5 font-bold text-slate-800">${x.desc}</td>
-                        <td class="px-4 py-2.5 text-right font-extrabold text-rose-600">${formatRp(x.amount)}</td>
-                        <td class="px-4 py-2.5 text-right">${(currentUser && currentUser.role === 'admin') ? `<button onclick="deleteExpense(${x.id})" class="text-rose-500 hover:text-rose-700 font-bold">Hapus</button>` : '-'}</td>
-                    </tr>`).join('');
-                    expContainer.innerHTML = `<div class="bg-white rounded-2xl border border-rose-200 shadow-sm overflow-hidden">
-                        <div class="px-4 py-3 bg-rose-50/70 border-b border-rose-200 flex items-center justify-between">
-                            <span class="text-xs font-extrabold text-rose-700">${expTitle} (${expRows.length} item)</span>
-                            <span class="text-xs font-extrabold text-rose-600">${formatRp(expTotal)}</span>
-                        </div>
-                        <div class="overflow-x-auto">
-                            <table class="w-full text-left text-xs">
-                                <thead class="bg-rose-50/40 text-rose-700 uppercase font-bold">
-                                    <tr><th class="px-4 py-2.5">Tanggal</th><th class="px-4 py-2.5">Akun</th><th class="px-4 py-2.5">Keterangan</th><th class="px-4 py-2.5 text-right">Nominal</th><th class="px-4 py-2.5 text-right">Aksi</th></tr>
-                                </thead>
-                                <tbody class="divide-y divide-rose-100">${expTableRows}</tbody>
-                            </table>
-                        </div>
-                    </div>`;
-                }
-            }
         }
-        function renderSettings() {
-            const s = state.settings || {};
-            const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v || ''; };
-            setVal('set-logo', s.logo);
-            updateLogoPreview(s.logo || '');
-            setVal('set-name', s.name);
-            setVal('set-address', s.address);
-            setVal('set-phone', s.phone);
-            setVal('set-footer', s.footer);
-            setVal('set-gas-url', s.gasUrl || localStorage.getItem('dwi_printing_gas_url') || '');
-            const autoBt = document.getElementById('set-auto-bt');
-            if (autoBt) autoBt.checked = Boolean(s.autoBluetooth);
-            const fbRaw = localStorage.getItem('dwi_printing_firebase_config') || '';
-            setVal('set-firebase-json', fbRaw);
-
-            const empList = document.getElementById('emp-list');
-            if (empList) {
-                empList.innerHTML = (state.employees || []).map(e => `
-                    <div class="px-4 py-2.5 flex items-center justify-between text-xs bg-white">
-                        <div>
-                            <p class="font-bold text-slate-800">${e.name} <span class="text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 ml-1">${e.role}</span></p>
-                            <p class="text-[10px] text-slate-400">PIN: ${e.pin} • Modal: ${formatRp(e.modal || 0)}</p>
-                        </div>
-                        <div class="flex gap-2">
-                            <button onclick="editEmployee('${e.id}')" class="text-blue-600 font-bold">Edit</button>
-                            ${e.id !== 'emp-admin' ? `<button onclick="deleteEmployee('${e.id}')" class="text-rose-500 font-bold">Hapus</button>` : ''}
-                        </div>
-                    </div>`).join('');
-            }
-        }
-        function updateLogoPreview(dataUrl) {
-            const box = document.getElementById('set-logo-preview');
-            if (!box) return;
-            if (dataUrl) {
-                box.innerHTML = `<img src="${dataUrl}" alt="Preview Logo" class="w-full h-full object-contain bg-white">`;
-            } else {
-                box.innerHTML = `<i data-lucide="image" class="w-5 h-5 text-slate-400"></i>`;
-                if (typeof lucide !== 'undefined') lucide.createIcons();
-            }
-        }
-        function handleLogoUpload(event) {
-            const file = event.target && event.target.files ? event.target.files[0] : null;
-            if (!file) return;
-            if (!['image/jpeg', 'image/png'].includes(file.type)) {
-                showToast('Format logo harus JPG atau PNG!');
-                event.target.value = '';
-                return;
-            }
-            const reader = new FileReader();
-            reader.onload = function(e) {
-                const img = new Image();
-                img.onload = function() {
-                    const maxSize = 260;
-                    let w = img.width, h = img.height;
-                    if (w > maxSize || h > maxSize) {
-                        if (w >= h) { h = Math.round((h * maxSize) / w); w = maxSize; }
-                        else { w = Math.round((w * maxSize) / h); h = maxSize; }
-                    }
-                    const canvas = document.createElement('canvas');
-                    canvas.width = w; canvas.height = h;
-                    const ctx = canvas.getContext('2d');
-                    if (file.type === 'image/png') {
-                        ctx.clearRect(0, 0, w, h);
-                    } else {
-                        ctx.fillStyle = '#ffffff';
-                        ctx.fillRect(0, 0, w, h);
-                    }
-                    ctx.drawImage(img, 0, 0, w, h);
-                    const outType = file.type === 'image/png' ? 'image/png' : 'image/jpeg';
-                    const dataUrl = canvas.toDataURL(outType, 0.85);
-                    document.getElementById('set-logo').value = dataUrl;
-                    updateLogoPreview(dataUrl);
-                    showToast('Logo berhasil dipilih! Klik Simpan Pengaturan.');
-                };
-                img.src = e.target.result;
-            };
-            reader.readAsDataURL(file);
-        }
-        function clearLogo() {
-            const input = document.getElementById('set-logo');
-            const fileInput = document.getElementById('set-logo-file');
-            if (input) input.value = '';
-            if (fileInput) fileInput.value = '';
-            updateLogoPreview('');
-            showToast('Logo dihapus. Klik Simpan Pengaturan.');
-        }
-        function saveSettings() {
-            state.settings.logo = (document.getElementById('set-logo')?.value || '').trim();
-            state.settings.name = (document.getElementById('set-name')?.value || 'DWI PRINTING').trim();
-            state.settings.address = (document.getElementById('set-address')?.value || '').trim();
-            state.settings.phone = (document.getElementById('set-phone')?.value || '').trim();
-            state.settings.footer = (document.getElementById('set-footer')?.value || '').trim();
-            state.settings.autoBluetooth = Boolean(document.getElementById('set-auto-bt')?.checked);
-            state.settings.gasUrl = (document.getElementById('set-gas-url')?.value || '').trim();
-            if (state.settings.gasUrl) localStorage.setItem('dwi_printing_gas_url', state.settings.gasUrl);
-            applyStoreBranding(); saveState(); showToast('Pengaturan toko disimpan!');
-        }
-        function testSpreadsheetSync() {
-            const url = (document.getElementById('set-gas-url')?.value || '').trim();
-            if (!url) return showToast('Masukkan URL Web App terlebih dahulu!');
-            state.settings.gasUrl = url;
-            localStorage.setItem('dwi_printing_gas_url', url);
-            localStorage.setItem('dwi_printing_pos_v3', JSON.stringify(state));
-            setSyncStatus('Menarik Data...', 'bg-amber-50 text-amber-700 border-amber-200');
-            showToast('Menarik data dari Spreadsheet...');
-            fetch(url + '?action=load&_t=' + Date.now(), { cache: 'no-store' })
-                .then(r => r.json())
-                .then(res => {
-                    if (res && res.ok && res.data) {
-                        applyLoadedRemoteData_(res);
-                        showToast('Data berhasil ditarik dari Spreadsheet!');
-                    } else if (res && res.ok) {
-                        pushStateToServer_();
-                        showToast('Spreadsheet masih kosong, data lokal diunggah.');
-                    } else {
-                        setSyncStatus('Gagal Tarik Data', 'bg-rose-50 text-rose-700 border-rose-200');
-                        showToast('Gagal memuat data dari Spreadsheet.');
-                    }
-                })
-                .catch(() => {
-                    setSyncStatus('Gagal Sinkron', 'bg-rose-50 text-rose-700 border-rose-200');
-                    showToast('URL Web App tidak dapat diakses.');
-                });
-        }
-        function saveEmployee() {
-            const editId = document.getElementById('emp-edit-id').value;
-            const name = document.getElementById('emp-name').value.trim();
-            const pin = document.getElementById('emp-pin').value.trim();
-            const role = document.getElementById('emp-role').value;
-            if (!name || !pin) return showToast('Nama dan PIN wajib diisi!');
-            if (editId) {
-                const i = state.employees.findIndex(e => e.id === editId);
-                if (i >= 0) state.employees[i] = Object.assign({}, state.employees[i], { name, pin, role });
-            } else {
-                state.employees.push({ id: 'emp-' + Date.now(), name, pin, role, modal: 0 });
-            }
-            cancelEmployeeEdit(); saveState(); renderSettings(); renderLoginUsers(); showToast('Akun karyawan disimpan!');
-        }
-        function editEmployee(id) {
-            const e = state.employees.find(x => x.id === id); if (!e) return;
-            document.getElementById('emp-edit-id').value = e.id;
-            document.getElementById('emp-name').value = e.name;
-            document.getElementById('emp-pin').value = e.pin;
-            document.getElementById('emp-role').value = e.role;
-            document.getElementById('btn-cancel-emp').classList.remove('hidden');
-        }
-        function cancelEmployeeEdit() {
-            document.getElementById('emp-edit-id').value = '';
-            document.getElementById('emp-name').value = '';
-            document.getElementById('emp-pin').value = '';
-            document.getElementById('emp-role').value = 'karyawan';
-            document.getElementById('btn-cancel-emp').classList.add('hidden');
-        }
-        function deleteEmployee(id) {
-            state.employees = state.employees.filter(e => e.id !== id);
-            saveState(); renderSettings(); renderLoginUsers();
-        }
-        function openCloseShiftModal() {
-            if (!currentUser) return;
-            const today = getTodayKey();
-            const omzet = sumOmzetByFilter(ev => ev.dateKey === today && ev.cashierId === currentUser.id);
-            const exp = state.expenses.filter(x => x.dateKey === today && x.userId === currentUser.id).reduce((s, x) => s + Number(x.amount || 0), 0);
-            const count = state.orders.filter(o =>
-                getCashflowEventsForOrder(o).some(ev => ev.dateKey === today && ev.cashierId === currentUser.id) ||
-                (o.dateKey === today && o.cashierId === currentUser.id)
-            ).length;
-            const cap = Number(currentUser.modal || 0);
-            document.getElementById('cs-name').textContent = currentUser.name;
-            document.getElementById('cs-date').textContent = today;
-            document.getElementById('cs-capital').textContent = formatRp(cap);
-            document.getElementById('cs-count').textContent = `${count} transaksi`;
-            document.getElementById('cs-omzet').textContent = formatRp(omzet);
-            document.getElementById('cs-expense').textContent = formatRp(exp);
-            document.getElementById('cs-final').textContent = formatRp(cap + omzet - exp);
-            openModal('close-shift-modal');
-        }
-        function confirmCloseShift() {
-            closeModal('close-shift-modal');
-            doLogout();
-            showToast('Kasir ditutup & keluar akun.');
-        }
-
-        function openEmployeeTrxModal(empId) {
-            const emp = state.employees.find(e => e.id === empId);
-            if (!emp) return;
-            const relatedOrders = state.orders.filter(o =>
-                o.cashierId === emp.id || (o.settlementById && o.settlementById === emp.id)
-            );
-            const empExpenses = state.expenses.filter(x => x.userId === emp.id);
-            const totalOmzet = sumOmzetByFilter(ev => ev.cashierId === emp.id);
-            const totalExpense = empExpenses.reduce((s, x) => s + Number(x.amount || 0), 0);
-            const totalNet = totalOmzet - totalExpense;
-
-            document.getElementById('emp-trx-title').textContent = `${emp.name} (${emp.role.toUpperCase()})`;
-            document.getElementById('emp-trx-subtitle').textContent = `Total ${relatedOrders.length} transaksi & ${empExpenses.length} pengeluaran akun ini`;
-            document.getElementById('emp-trx-summary').innerHTML = `
-                <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3">
-                    <p class="text-[10px] font-bold text-emerald-700 uppercase">Modal Awal</p>
-                    <p class="text-sm font-extrabold text-emerald-700 mt-0.5">${formatRp(emp.modal || 0)}</p>
-                </div>
-                <div class="bg-white border border-slate-200 rounded-xl p-3">
-                    <p class="text-[10px] font-bold text-slate-500 uppercase">Total Omzet</p>
-                    <p class="text-sm font-extrabold text-blue-600 mt-0.5">${formatRp(totalOmzet)}</p>
-                </div>
-                <div class="bg-white border border-slate-200 rounded-xl p-3">
-                    <p class="text-[10px] font-bold text-slate-500 uppercase">Total Pengeluaran</p>
-                    <p class="text-sm font-extrabold text-rose-600 mt-0.5">${formatRp(totalExpense)}</p>
-                </div>
-                <div class="bg-indigo-50 border border-indigo-200 rounded-xl p-3">
-                    <p class="text-[10px] font-bold text-indigo-700 uppercase">Total Bersih</p>
-                    <p class="text-sm font-extrabold text-indigo-700 mt-0.5">${formatRp(totalNet)}</p>
-                </div>`;
-
-            const tbody = document.getElementById('emp-trx-tbody');
-            tbody.innerHTML = relatedOrders.length ? relatedOrders.map(o => {
-                const isOrderMaker = o.cashierId === emp.id;
-                const isSettler = o.settlementById === emp.id;
-                let ket = '';
-                if (isOrderMaker && isSettler) ket = `<span class="text-blue-700 font-semibold">Order &amp; Lunas</span>`;
-                else if (isOrderMaker) ket = `Order${o.settlementByName ? `<div class="text-[10px] text-emerald-700">Lunas: ${o.settlementByName}</div>` : ''}`;
-                else ket = `<span class="text-emerald-700 font-semibold">Pelunasan</span><div class="text-[10px] text-slate-500">Order: ${o.cashierName || '-'}</div>`;
-                const masukEmp = getCashflowEventsForOrder(o)
-                    .filter(ev => ev.cashierId === emp.id)
-                    .reduce((sum, ev) => sum + Number(ev.amount || 0), 0);
-                return `<tr>
-                    <td class="px-3 py-2.5 font-bold">${o.id}</td>
-                    <td class="px-3 py-2.5">${o.dateKey}<div class="text-[10px] text-slate-400">${o.time || ''}</div></td>
-                    <td class="px-3 py-2.5">${o.customer}</td>
-                    <td class="px-3 py-2.5">${ket}</td>
-                    <td class="px-3 py-2.5">${o.method}${o.settledOnPickup ? ' <span class="text-[10px] text-emerald-700 font-bold">(Lunas)</span>' : ''}</td>
-                    <td class="px-3 py-2.5 text-right font-bold text-blue-600">${formatRp(masukEmp)}</td>
-                    <td class="px-3 py-2.5 text-right"><button onclick="reprintOrder('${o.id}')" class="text-blue-600 font-bold">Print</button></td>
-                </tr>`;
-            }).join('') : `<tr><td colspan="7" class="px-4 py-8 text-center text-slate-400">Belum ada transaksi untuk akun ini.</td></tr>`;
-
-            const expCountEl = document.getElementById('emp-exp-count');
-            if (expCountEl) expCountEl.textContent = `${empExpenses.length} item`;
-            const expTbody = document.getElementById('emp-exp-tbody');
-            if (expTbody) {
-                expTbody.innerHTML = empExpenses.length ? empExpenses.map(x => `<tr>
-                    <td class="px-3 py-2 font-medium text-slate-600">${x.dateKey || '-'}</td>
-                    <td class="px-3 py-2 font-bold text-slate-800">${x.desc}</td>
-                    <td class="px-3 py-2 text-right font-extrabold text-rose-600">${formatRp(x.amount)}</td>
-                    <td class="px-3 py-2 text-right"><button onclick="deleteExpense(${x.id});openEmployeeTrxModal('${emp.id}');" class="text-rose-500 hover:text-rose-700 font-bold">Hapus</button></td>
-                </tr>`).join('') : `<tr><td colspan="4" class="px-4 py-5 text-center text-slate-400">Belum ada catatan pengeluaran untuk akun ini.</td></tr>`;
-            }
-
-            openModal('employee-trx-modal');
-            lucide.createIcons();
-        }
-        function renderDashboard() {
-            if (!currentUser) return;
-            const today = getTodayKey(), isAdmin = currentUser.role === 'admin';
-            const myExpsToday = state.expenses.filter(x => x.dateKey === today && x.userId === currentUser.id);
-            const salesToday = sumOmzetByFilter(ev => ev.dateKey === today && ev.cashierId === currentUser.id);
-            const expToday = myExpsToday.reduce((s, x) => s + Number(x.amount || 0), 0);
-            const netToday = salesToday - expToday;
-            const procCount = state.orders.filter(o => o.status === 'Antri' || o.status === 'Diproses').length;
-            document.getElementById('dash-sales-today').textContent = formatRp(salesToday);
-            document.getElementById('dash-expense-today').textContent = formatRp(expToday);
-            const netEl = document.getElementById('dash-net-today');
-            if (netEl) netEl.textContent = formatRp(netToday);
-            document.getElementById('dash-orders-process').textContent = procCount;
-            document.getElementById('dash-initial-capital').textContent = formatRp(currentUser.modal || 0);
-            const badge = document.getElementById('badge-pesanan-proses'); if (badge) badge.textContent = procCount;
-
-            const monitorBox = document.getElementById('admin-employee-monitor');
-            const cardsEl = document.getElementById('admin-employee-cards');
-            if (monitorBox && cardsEl) {
-                if (isAdmin) {
-                    monitorBox.classList.remove('hidden');
-                    cardsEl.innerHTML = state.employees.map(emp => {
-                        const empOmzet = sumOmzetByFilter(ev => ev.dateKey === today && ev.cashierId === emp.id);
-                        const empExp = state.expenses.filter(x => x.dateKey === today && x.userId === emp.id).reduce((s, x) => s + Number(x.amount || 0), 0);
-                        const empCount = state.orders.filter(o =>
-                            o.cashierId === emp.id ||
-                            o.settlementById === emp.id ||
-                            getCashflowEventsForOrder(o).some(ev => ev.cashierId === emp.id)
-                        ).length;
-                        return `<button onclick="openEmployeeTrxModal('${emp.id}')" class="text-left p-3.5 rounded-xl border border-slate-200 hover:border-blue-400 hover:bg-blue-50/40 transition-all">
-                            <div class="flex items-center justify-between gap-2">
-                                <span class="font-bold text-slate-800 text-xs truncate">${emp.name}</span>
-                                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 uppercase">${emp.role}</span>
-                            </div>
-                            <div class="mt-2 space-y-0.5 text-[11px]">
-                                <div class="flex justify-between"><span class="text-slate-500">Modal Awal</span><span class="font-bold text-emerald-700">${formatRp(emp.modal || 0)}</span></div>
-                                <div class="flex justify-between"><span class="text-slate-500">Omzet Harian</span><span class="font-bold text-blue-600">${formatRp(empOmzet)}</span></div>
-                                <div class="flex justify-between"><span class="text-slate-500">Bersih Harian</span><span class="font-bold text-indigo-700">${formatRp(empOmzet - empExp)}</span></div>
-                            </div>
-                            <p class="mt-2 text-[10px] font-semibold text-blue-600">Lihat ${empCount} transaksi →</p>
-                        </button>`;
-                    }).join('');
-                } else {
-                    monitorBox.classList.add('hidden');
-                }
-            }
-            const recentEl = document.getElementById('dash-recent-trx');
-            if (recentEl) { const recent = state.orders.slice(0, 8); recentEl.innerHTML = recent.length ? recent.map(o => `<div class="flex items-center justify-between p-2.5 bg-slate-50 border border-slate-100 rounded-xl text-xs"><div class="min-w-0 pr-2"><p class="font-bold text-slate-800 truncate">${o.id} • ${o.customer}</p><p class="text-[10px] text-slate-500">${o.dateKey} ${o.time || ''} • ${o.method}${o.settlementByName ? ` • Lunas: ${o.settlementByName}` : ''}</p></div><span class="font-extrabold text-blue-600 shrink-0">${formatRp(o.total)}</span></div>`).join('') : `<p class="text-xs text-slate-400 text-center py-6">Belum ada transaksi.</p>`; }
-            const expEl = document.getElementById('dash-expense-list');
-            if (expEl) { expEl.innerHTML = myExpsToday.length ? myExpsToday.map(x => `<div class="flex items-center justify-between p-2.5 bg-rose-50/50 border border-rose-100 rounded-xl text-xs"><div><p class="font-bold text-slate-800">${x.desc}</p><p class="text-[10px] text-slate-500">${x.userName || '-'}</p></div><div class="flex items-center gap-2"><span class="font-extrabold text-rose-600">${formatRp(x.amount)}</span><button onclick="deleteExpense(${x.id})" class="text-rose-500 hover:text-rose-700 font-bold">✕</button></div></div>`).join('') : `<p class="text-xs text-slate-400 text-center py-4">Belum ada pengeluaran hari ini.</p>`; }
-            const canvas = document.getElementById('salesChart');
-            if (canvas && typeof Chart !== 'undefined') {
-                const labels = [], values = [];
-                for (let i = 6; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate() - i); const dk = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; labels.push(d.toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric' })); values.push(sumOmzetByFilter(ev => ev.dateKey === dk)); }
-                if (salesChartInstance) salesChartInstance.destroy();
-                salesChartInstance = new Chart(canvas.getContext('2d'), { type: 'bar', data: { labels, datasets: [{ label: 'Omzet (Rp)', data: values, backgroundColor: '#2563eb', borderRadius: 8 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } } });
-            }
-        }
-        function refreshAll() { [renderDashboard, renderKasirProducts, renderCart, renderOrders, renderCustomersTable, renderProductsTable, renderReport, renderSettings].forEach(fn => { try { fn(); } catch (e) { console.error(fn.name, e); } }); if (typeof lucide !== 'undefined') lucide.createIcons(); }
+        function renderSettings() { const s = state.settings || {}; const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v || ''; }; setVal('set-logo', s.logo); updateLogoPreview(s.logo || ''); setVal('set-name', s.name); setVal('set-address', s.address); setVal('set-phone', s.phone); setVal('set-footer', s.footer); setVal('set-gas-url', s.gasUrl || localStorage.getItem('dwi_printing_gas_url') || ''); const autoBt = document.getElementById('set-auto-bt'); if (autoBt) autoBt.checked = Boolean(s.autoBluetooth); setVal('set-firebase-json', localStorage.getItem('dwi_printing_firebase_config') || ''); const empList = document.getElementById('emp-list'); if (empList) empList.innerHTML = (state.employees || []).map(e => `<div class="px-4 py-2.5 flex items-center justify-between text-xs bg-white"><div><p class="font-bold text-slate-800">${e.name}</p><p class="text-[10px] text-slate-400">PIN: ${e.pin}</p></div><div class="flex gap-2"><button onclick="editEmployee('${e.id}')" class="text-blue-600 font-bold">Edit</button>${e.id !== 'emp-admin' ? `<button onclick="deleteEmployee('${e.id}')" class="text-rose-500 font-bold">Hapus</button>` : ''}</div></div>`).join(''); }
+        function updateLogoPreview(dataUrl) { const box = document.getElementById('set-logo-preview'); if (!box) return; box.innerHTML = dataUrl ? `<img src="${dataUrl}" alt="Preview Logo" class="w-full h-full object-contain bg-white">` : `<i data-lucide="image" class="w-5 h-5 text-slate-400"></i>`; if (!dataUrl && typeof lucide !== 'undefined') lucide.createIcons(); }
+        function handleLogoUpload(event) { const file = event.target && event.target.files ? event.target.files[0] : null; if (!file) return; const reader = new FileReader(); reader.onload = e => { const img = new Image(); img.onload = () => { const maxSize = 260; let w = img.width, h = img.height; if (w > maxSize || h > maxSize) { if (w >= h) { h = Math.round((h * maxSize) / w); w = maxSize; } else { w = Math.round((w * maxSize) / h); h = maxSize; } } const canvas = document.createElement('canvas'); canvas.width = w; canvas.height = h; const ctx = canvas.getContext('2d'); ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, w, h); ctx.drawImage(img, 0, 0, w, h); const dataUrl = canvas.toDataURL('image/jpeg', 0.85); document.getElementById('set-logo').value = dataUrl; updateLogoPreview(dataUrl); showToast('Logo berhasil dipilih!'); }; img.src = e.target.result; }; reader.readAsDataURL(file); }
+        function clearLogo() { document.getElementById('set-logo').value = ''; document.getElementById('set-logo-file').value = ''; updateLogoPreview(''); }
+        function saveSettings() { state.settings.logo = (document.getElementById('set-logo')?.value || '').trim(); state.settings.name = (document.getElementById('set-name')?.value || 'DWI PRINTING').trim(); state.settings.address = (document.getElementById('set-address')?.value || '').trim(); state.settings.phone = (document.getElementById('set-phone')?.value || '').trim(); state.settings.footer = (document.getElementById('set-footer')?.value || '').trim(); state.settings.autoBluetooth = Boolean(document.getElementById('set-auto-bt')?.checked); state.settings.gasUrl = (document.getElementById('set-gas-url')?.value || '').trim(); if (state.settings.gasUrl) localStorage.setItem('dwi_printing_gas_url', state.settings.gasUrl); applyStoreBranding(); saveState(); showToast('Pengaturan toko disimpan!'); }
+        function testSpreadsheetSync() { const url = (document.getElementById('set-gas-url')?.value || '').trim(); if (!url) return showToast('Masukkan URL Web App terlebih dahulu!'); state.settings.gasUrl = url; localStorage.setItem('dwi_printing_gas_url', url); fetch(url + '?action=load&_t=' + Date.now(), { cache: 'no-store' }).then(r => r.json()).then(res => { if (res && res.ok && res.data) { applyLoadedRemoteData_(res); showToast('Data ditarik!'); } else pushStateToServer_(); }); }
+        function saveEmployee() { const editId = document.getElementById('emp-edit-id').value, name = document.getElementById('emp-name').value.trim(), pin = document.getElementById('emp-pin').value.trim(), role = document.getElementById('emp-role').value; if (!name || !pin) return; if (editId) { const i = state.employees.findIndex(e => e.id === editId); if (i >= 0) state.employees[i] = Object.assign({}, state.employees[i], { name, pin, role }); } else state.employees.push({ id: 'emp-' + Date.now(), name, pin, role, modal: 0 }); cancelEmployeeEdit(); saveState(); renderSettings(); renderLoginUsers(); }
+        function editEmployee(id) { const e = state.employees.find(x => x.id === id); if (!e) return; document.getElementById('emp-edit-id').value = e.id; document.getElementById('emp-name').value = e.name; document.getElementById('emp-pin').value = e.pin; document.getElementById('emp-role').value = e.role; document.getElementById('btn-cancel-emp').classList.remove('hidden'); }
+        function cancelEmployeeEdit() { document.getElementById('emp-edit-id').value = ''; document.getElementById('emp-name').value = ''; document.getElementById('emp-pin').value = ''; document.getElementById('emp-role').value = 'karyawan'; document.getElementById('btn-cancel-emp').classList.add('hidden'); }
+        function deleteEmployee(id) { state.employees = state.employees.filter(e => e.id !== id); saveState(); renderSettings(); renderLoginUsers(); }
+        function openCloseShiftModal() { if (!currentUser) return; const today = getTodayKey(), omzet = sumOmzetByFilter(ev => ev.dateKey === today && ev.cashierId === currentUser.id), exp = state.expenses.filter(x => x.dateKey === today && x.userId === currentUser.id).reduce((s, x) => s + Number(x.amount || 0), 0), count = state.orders.filter(o => getCashflowEventsForOrder(o).some(ev => ev.dateKey === today && ev.cashierId === currentUser.id)).length, cap = Number(currentUser.modal || 0); document.getElementById('cs-name').textContent = currentUser.name; document.getElementById('cs-date').textContent = today; document.getElementById('cs-capital').textContent = formatRp(cap); document.getElementById('cs-count').textContent = `${count} transaksi`; document.getElementById('cs-omzet').textContent = formatRp(omzet); document.getElementById('cs-expense').textContent = formatRp(exp); document.getElementById('cs-final').textContent = formatRp(cap + omzet - exp); openModal('close-shift-modal'); }
+        function confirmCloseShift() { closeModal('close-shift-modal'); doLogout(); }
+        function openEmployeeTrxModal(empId) { const emp = state.employees.find(e => e.id === empId); if (!emp) return; const relatedOrders = state.orders.filter(o => o.cashierId === emp.id || o.settlementById === emp.id); const empExpenses = state.expenses.filter(x => x.userId === emp.id); const totalOmzet = sumOmzetByFilter(ev => ev.cashierId === emp.id); const totalExpense = empExpenses.reduce((s, x) => s + Number(x.amount || 0), 0); document.getElementById('emp-trx-title').textContent = `${emp.name} (${emp.role.toUpperCase()})`; document.getElementById('emp-trx-subtitle').textContent = `Total ${relatedOrders.length} transaksi & ${empExpenses.length} pengeluaran`; document.getElementById('emp-trx-summary').innerHTML = `<div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3"><p class="text-[10px] font-bold text-emerald-700 uppercase">Modal Awal</p><p class="text-sm font-extrabold text-emerald-700 mt-0.5">${formatRp(emp.modal || 0)}</p></div><div class="bg-white border border-slate-200 rounded-xl p-3"><p class="text-[10px] font-bold text-slate-500 uppercase">Total Omzet</p><p class="text-sm font-extrabold text-blue-600 mt-0.5">${formatRp(totalOmzet)}</p></div><div class="bg-white border border-slate-200 rounded-xl p-3"><p class="text-[10px] font-bold text-slate-500 uppercase">Total Pengeluaran</p><p class="text-sm font-extrabold text-rose-600 mt-0.5">${formatRp(totalExpense)}</p></div><div class="bg-indigo-50 border border-indigo-200 rounded-xl p-3"><p class="text-[10px] font-bold text-indigo-700 uppercase">Total Bersih</p><p class="text-sm font-extrabold text-indigo-700 mt-0.5">${formatRp(totalOmzet - totalExpense)}</p></div>`; document.getElementById('emp-trx-tbody').innerHTML = relatedOrders.map(o => { const masukEmp = getCashflowEventsForOrder(o).filter(ev => ev.cashierId === emp.id).reduce((s, ev) => s + Number(ev.amount || 0), 0); return `<tr><td class="px-3 py-2.5 font-bold">${o.id}</td><td class="px-3 py-2.5">${o.dateKey}</td><td class="px-3 py-2.5">${o.customer}</td><td class="px-3 py-2.5">${o.cashierName}</td><td class="px-3 py-2.5">${o.method}</td><td class="px-3 py-2.5 text-right font-bold text-blue-600">${formatRp(masukEmp)}</td><td class="px-3 py-2.5 text-right"><button onclick="reprintOrder('${o.id}')" class="text-blue-600 font-bold">Print</button></td></tr>`; }).join(''); document.getElementById('emp-exp-count').textContent = `${empExpenses.length} item`; document.getElementById('emp-exp-tbody').innerHTML = empExpenses.map(x => `<tr><td class="px-3 py-2">${x.dateKey}</td><td class="px-3 py-2 font-bold">${x.desc}</td><td class="px-3 py-2 text-right font-extrabold text-rose-600">${formatRp(x.amount)}</td><td class="px-3 py-2 text-right"><button onclick="deleteExpense(${x.id});openEmployeeTrxModal('${emp.id}');" class="text-rose-500 font-bold">Hapus</button></td></tr>`).join(''); openModal('employee-trx-modal'); lucide.createIcons(); }
+        function renderDashboard() { if (!currentUser) return; const today = getTodayKey(), isAdmin = currentUser.role === 'admin', myExpsToday = state.expenses.filter(x => x.dateKey === today && x.userId === currentUser.id), salesToday = sumOmzetByFilter(ev => ev.dateKey === today && ev.cashierId === currentUser.id), expToday = myExpsToday.reduce((s, x) => s + Number(x.amount || 0), 0); document.getElementById('dash-sales-today').textContent = formatRp(salesToday); document.getElementById('dash-expense-today').textContent = formatRp(expToday); document.getElementById('dash-net-today').textContent = formatRp(salesToday - expToday); document.getElementById('dash-orders-process').textContent = state.orders.filter(o => o.status === 'Antri' || o.status === 'Diproses').length; document.getElementById('dash-initial-capital').textContent = formatRp(currentUser.modal || 0); const monitorBox = document.getElementById('admin-employee-monitor'), cardsEl = document.getElementById('admin-employee-cards'); if (monitorBox && cardsEl) { if (isAdmin) { monitorBox.classList.remove('hidden'); cardsEl.innerHTML = state.employees.map(emp => { const empOmzet = sumOmzetByFilter(ev => ev.dateKey === today && ev.cashierId === emp.id), empExp = state.expenses.filter(x => x.dateKey === today && x.userId === emp.id).reduce((s, x) => s + Number(x.amount || 0), 0); return `<button onclick="openEmployeeTrxModal('${emp.id}')" class="text-left p-3.5 rounded-xl border border-slate-200 hover:border-blue-400"><div class="flex items-center justify-between"><span class="font-bold text-xs">${emp.name}</span><span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 uppercase">${emp.role}</span></div><div class="mt-2 space-y-0.5 text-[11px]"><div class="flex justify-between"><span>Omzet</span><span class="font-bold text-blue-600">${formatRp(empOmzet)}</span></div><div class="flex justify-between"><span>Bersih</span><span class="font-bold text-indigo-700">${formatRp(empOmzet - empExp)}</span></div></div></button>`; }).join(''); } else monitorBox.classList.add('hidden'); } const recentEl = document.getElementById('dash-recent-trx'); if (recentEl) recentEl.innerHTML = state.orders.slice(0, 8).map(o => `<div class="flex items-center justify-between p-2.5 bg-slate-50 border border-slate-100 rounded-xl text-xs"><div><p class="font-bold">${o.id} • ${o.customer}</p><p class="text-[10px] text-slate-500">${o.dateKey} ${o.time || ''} • ${o.method}</p></div><span class="font-extrabold text-blue-600">${formatRp(o.total)}</span></div>`).join(''); const expEl = document.getElementById('dash-expense-list'); if (expEl) expEl.innerHTML = myExpsToday.map(x => `<div class="flex items-center justify-between p-2.5 bg-rose-50/50 border border-rose-100 rounded-xl text-xs"><div><p class="font-bold">${x.desc}</p></div><div class="flex items-center gap-2"><span class="font-extrabold text-rose-600">${formatRp(x.amount)}</span><button onclick="deleteExpense(${x.id})" class="text-rose-500 font-bold">✕</button></div></div>`).join(''); const canvas = document.getElementById('salesChart'); if (canvas && typeof Chart !== 'undefined') { const labels = [], values = []; for (let i = 6; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate() - i); const dk = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; labels.push(d.toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric' })); values.push(sumOmzetByFilter(ev => ev.dateKey === dk)); } if (salesChartInstance) salesChartInstance.destroy(); salesChartInstance = new Chart(canvas.getContext('2d'), { type: 'bar', data: { labels, datasets: [{ label: 'Omzet (Rp)', data: values, backgroundColor: '#2563eb', borderRadius: 8 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } } }); } }
+        function refreshAll() { [renderDashboard, renderKasirProducts, renderCart, renderOrders, renderCustomersTable, renderProductsTable, renderReport, renderSettings].forEach(fn => { try { fn(); } catch (e) {} }); if (typeof lucide !== 'undefined') lucide.createIcons(); }
         function updateClock() { document.getElementById('live-clock').textContent = new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }); }
-        window.onload = function() {
-            loadState(); updateClock(); setInterval(updateClock, 1000);
-            setInterval(() => { if (!(typeof window.hasFirebaseRealtime === 'function' && window.hasFirebaseRealtime()) && canSyncRemote() && document.visibilityState === 'visible' && !syncDebounceTimer) syncWithServer(true); }, 10000);
-            document.addEventListener('visibilitychange', () => { if (!(typeof window.hasFirebaseRealtime === 'function' && window.hasFirebaseRealtime()) && canSyncRemote() && document.visibilityState === 'visible') syncWithServer(true); });
-            calcBanner(); calcUndangan(); lucide.createIcons();
-        };
+        window.onload = function() { loadState(); updateClock(); setInterval(updateClock, 1000); calcBanner(); calcUndangan(); lucide.createIcons(); };
     </script>
 </body>
 </html>
